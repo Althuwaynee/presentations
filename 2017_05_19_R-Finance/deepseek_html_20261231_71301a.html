@@ -452,6 +452,22 @@
       text-shadow: 0 1px 10px rgba(0, 0, 0, 0.26);
     }
 
+    .service-tag {
+      flex: 0 0 auto;
+      align-self: center;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--muted);
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      -webkit-backdrop-filter: blur(8px);
+      backdrop-filter: blur(8px);
+      white-space: nowrap;
+    }
+
+
     .sub {
       margin-top: 3px;
       font-size: 0.78rem;
@@ -844,6 +860,9 @@
             <h1 id="timeTitle" class="city-title">—</h1>
             <div id="dateSub" class="sub">—</div>
           </div>
+            <!-- ↓ NEW -->
+            <div class="service-tag">🌪️ حالة الهواء</div>
+
         </header>
 
         <div class="hero" id="heroPanel" role="tabpanel" aria-live="polite" aria-atomic="true">
