@@ -23,8 +23,8 @@
       --text: #dfe6ec;
       --muted: rgba(223, 230, 236, 0.66);
 
-      --badge-bg: rgba(12, 18, 28, 0.30);
-      --badge-border: rgba(255, 255, 255, 0.13);
+      --circle-bg: rgba(95, 138, 111, 0.62);
+      --circle-border: rgba(95, 138, 111, 0.95);
 
       /* AQI-aligned gradient: right = 0 (green), left = 300+ (dark red).
          Stops at 16.7% (AQI 50), 33.3% (100), 50% (150), 66.7% (200). */
@@ -278,24 +278,6 @@
       color: var(--muted);
     }
 
-    /* Badge: text only, tinted to match the AQI bar segment */
-    .badge {
-      flex: 0 0 auto;
-      display: inline-flex;
-      align-items: center;
-      padding: 6px 12px;
-      border-radius: 999px;
-      font-size: 0.82rem;
-      font-weight: 600;
-      white-space: nowrap;
-      color: var(--text);
-      background: var(--badge-bg);
-      border: 1px solid var(--badge-border);
-      -webkit-backdrop-filter: blur(10px);
-      backdrop-filter: blur(10px);
-      transition: background 500ms ease, border-color 500ms ease;
-    }
-
     /* ---------- Hero ---------- */
     .hero {
       margin-top: 16px;
@@ -320,26 +302,31 @@
     }
 
     .face {
-      font-size: 2.4rem;
+      font-size: 2.6rem;
       line-height: 1;
       transform: translateZ(0);
       filter: saturate(0.85);
     }
 
-    .aqi {
-      font-size: 2.5rem;
+    /* AQI value inside a circle tinted by the AQI level */
+    .aqi-circle {
+      flex: 0 0 auto;
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.28rem;
       font-weight: 800;
       line-height: 1;
-      letter-spacing: -0.02em;
+      color: #ffffff;
       font-variant-numeric: tabular-nums;
-    }
-
-    .aqi-label {
-      margin-top: 2px;
-      font-size: 0.70rem;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: var(--muted);
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.38);
+      background: var(--circle-bg);
+      border: 2px solid var(--circle-border);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
+      transition: background 500ms ease, border-color 500ms ease;
     }
 
     .hero-right {
@@ -666,16 +653,13 @@
             <h1 id="cityTitle" class="city-title">—</h1>
             <div id="citySub" class="sub">—</div>
           </div>
-          <div id="badge" class="badge">—</div>
         </header>
 
         <div class="hero" id="heroPanel" role="tabpanel" aria-live="polite" aria-atomic="true">
           <div class="hero-left">
             <div id="face" class="face" aria-hidden="true">🙂</div>
-            <div>
-              <div id="aqi" class="aqi">0</div>
-              <div class="aqi-label">AQI</div>
-            </div>
+            <div id="aqiCircle" class="aqi-circle" role="img"
+                 aria-label="مؤشر جودة الهواء">0</div>
           </div>
           <div class="hero-right">
             <div id="advice" class="advice">—</div>
@@ -685,7 +669,6 @@
 
         <div id="hoursStrip" class="hours" role="tablist"
              aria-label="توقعات الغبار بالساعة" aria-orientation="vertical"></div>
-
 
 
         <div class="source">
@@ -746,32 +729,32 @@
         }
       };
 
-      /* Emoji story: happy → calm → mask → cough → dizzy (polite, no vomiting) */
+      /* Emoji story: happy → calm → mask → exhale → dizzy (polite) */
       const THEMES = [
         { max: 50,  face: "😊", labelAr: "جيد",
           adviceAr: "هواء نقي مناسب للأنشطة الخارجية.",
           top: "#3d5a78", mid: "#6d8ba6", bot: "#b5c8d6", dust: 0.05, speed: "36s",
-          badgeBg: "rgba(95, 138, 111, 0.42)",  badgeBorder: "rgba(95, 138, 111, 0.62)" },
+          circleBg: "rgba(95, 138, 111, 0.62)",  circleBorder: "rgba(95, 138, 111, 0.95)" },
 
         { max: 100, face: "🙂", labelAr: "متوسط",
           adviceAr: "غبار خفيف؛ يُنصح بحذر الفئات الحساسة.",
           top: "#7a6d52", mid: "#a89a78", bot: "#d2c8b0", dust: 0.24, speed: "26s",
-          badgeBg: "rgba(138, 154, 91, 0.42)",  badgeBorder: "rgba(138, 154, 91, 0.62)" },
+          circleBg: "rgba(138, 154, 91, 0.62)",  circleBorder: "rgba(138, 154, 91, 0.95)" },
 
         { max: 150, face: "😷", labelAr: "حساس",
           adviceAr: "غبار ملحوظ؛ يُفضل ارتداء كمامة بالخارج.",
           top: "#7d5f42", mid: "#a87d54", bot: "#d2b28a", dust: 0.48, speed: "19s",
-          badgeBg: "rgba(176, 160, 78, 0.44)",  badgeBorder: "rgba(176, 160, 78, 0.64)" },
+          circleBg: "rgba(176, 160, 78, 0.66)",  circleBorder: "rgba(176, 160, 78, 0.95)" },
 
-        { max: 200, face: "🤧", labelAr: "غير صحي",
+        { max: 200, face: "😮‍💨", labelAr: "غير صحي",
           adviceAr: "غبار كثيف؛ قلل البقاء خارج المنزل.",
           top: "#6a4738", mid: "#966650", bot: "#c09a84", dust: 0.74, speed: "14s",
-          badgeBg: "rgba(180, 124, 80, 0.46)",  badgeBorder: "rgba(180, 124, 80, 0.66)" },
+          circleBg: "rgba(180, 124, 80, 0.68)",  circleBorder: "rgba(180, 124, 80, 0.95)" },
 
         { max: 999, face: "😵‍💫", labelAr: "خطير",
           adviceAr: "عاصفة ترابية شديدة؛ ابقَ في الداخل.",
           top: "#443029", mid: "#6a4e40", bot: "#96796a", dust: 0.94, speed: "9s",
-          badgeBg: "rgba(127, 60, 52, 0.58)",   badgeBorder: "rgba(127, 60, 52, 0.80)" }
+          circleBg: "rgba(127, 60, 52, 0.78)",   circleBorder: "rgba(127, 60, 52, 0.98)" }
       ];
 
       /* Iraqi Arabic month names */
@@ -942,8 +925,8 @@
         root.style.setProperty("--moon-opacity", hour.night ? "0.55" : "0");
         root.style.setProperty("--star-opacity", hour.night ? "1"    : "0");
 
-        root.style.setProperty("--badge-bg",     theme.badgeBg);
-        root.style.setProperty("--badge-border", theme.badgeBorder);
+        root.style.setProperty("--circle-bg",     theme.circleBg);
+        root.style.setProperty("--circle-border", theme.circleBorder);
 
         setSky(theme.top, theme.mid, theme.bot, hour.night, animate);
 
@@ -958,11 +941,9 @@
         el("cityTitle").textContent = city.ar;
         el("citySub").textContent   = city.govAr + " • " + formatTimeAr(hour.time) + " • " + dateStr;
 
-        /* badge: text only, tinted by the AQI bar segment (no emoji) */
-        el("badge").textContent     = theme.labelAr;
-
         el("face").textContent      = theme.face;
-        el("aqi").textContent       = String(hour.aqi);
+        el("aqiCircle").textContent = String(hour.aqi);
+        el("aqiCircle").setAttribute("aria-label", "مؤشر جودة الهواء " + hour.aqi);
         el("pm").textContent        = hour.pm10 + " µg/m³ PM10";
         el("advice").textContent    = theme.adviceAr;
 
@@ -1010,13 +991,11 @@
           const nowDot = item.now ? '<span class="now-dot" aria-hidden="true"></span>' : "";
           const dayLabel = fmtDate(addDays(baseDate, item.day));
 
-          /* Current hour: no bar — keeps attention on the PM reading.
-             Following hours: bar with the AQI position dot. */
-          const bar = item.now
-            ? ""
-            : '<span class="h-bar" aria-hidden="true">' +
-                '<span class="h-dot" style="left:' + pos + '%"></span>' +
-              "</span>";
+          /* AQI bar on every row, including the first (now) reading */
+          const bar =
+            '<span class="h-bar" aria-hidden="true">' +
+              '<span class="h-dot" style="left:' + pos + '%"></span>' +
+            "</span>";
 
           html +=
             '<button class="hour-row" type="button" role="tab" data-idx="' + idx + '"' +
