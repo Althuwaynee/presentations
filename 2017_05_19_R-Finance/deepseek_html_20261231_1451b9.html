@@ -361,40 +361,6 @@
       font-variant-numeric: tabular-nums;
     }
 
-    /* ---------- Big AQI scale ---------- */
-    .scale {
-      position: relative;
-      margin-top: 14px;
-      height: 7px;
-      border-radius: 999px;
-      background: var(--bar-grad);
-      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.32);
-    }
-
-    .scale-marker {
-      position: absolute;
-      top: 50%;
-      left: 96%;
-      width: 14px;
-      height: 14px;
-      border-radius: 50%;
-      background: #f2f5f8;
-      border: 2px solid rgba(0, 0, 0, 0.36);
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.38);
-      transform: translate(-50%, -50%);
-      transition: left 550ms cubic-bezier(0.22, 1, 0.36, 1);
-      will-change: left;
-    }
-
-    .scale-labels {
-      display: flex;
-      justify-content: space-between;
-      margin-top: 7px;
-      font-size: 0.64rem;
-      color: var(--muted);
-      font-variant-numeric: tabular-nums;
-    }
-
     /* ---------- Vertical hourly list ---------- */
     .hours {
       display: flex;
@@ -717,19 +683,10 @@
           </div>
         </div>
 
-        <div class="scale" aria-hidden="true">
-          <div class="scale-marker" id="scaleMarker"></div>
-        </div>
-        <div class="scale-labels" aria-hidden="true">
-          <span>0</span><span>100</span><span>200</span><span>300+</span>
-        </div>
-
         <div id="hoursStrip" class="hours" role="tablist"
              aria-label="توقعات الغبار بالساعة" aria-orientation="vertical"></div>
 
-        <div class="foot">
-          <span id="hint">اضغط ساعة لمعاينة الجو</span>
-        </div>
+
 
         <div class="source">
           © 2026 جودة هواء العراق — iraqairquality.com · «للبحث والتوعية العامة» · محاكاة عددية ومعالجة: د. عمر الذويني · <a href="https://iraqairquality.com" target="_blank" rel="noopener">المعلومات الكاملة ↗</a> · <a href="mailto:omar@althuwaynee.org">تواصل: omar@althuwaynee.org</a>
@@ -789,14 +746,14 @@
         }
       };
 
-      /* badgeBg / badgeBorder are picked from the same AQI bar segments */
+      /* Emoji story: happy → calm → mask → cough → dizzy (polite, no vomiting) */
       const THEMES = [
-        { max: 50,  face: "🙂", labelAr: "جيد",
+        { max: 50,  face: "😊", labelAr: "جيد",
           adviceAr: "هواء نقي مناسب للأنشطة الخارجية.",
           top: "#3d5a78", mid: "#6d8ba6", bot: "#b5c8d6", dust: 0.05, speed: "36s",
           badgeBg: "rgba(95, 138, 111, 0.42)",  badgeBorder: "rgba(95, 138, 111, 0.62)" },
 
-        { max: 100, face: "😐", labelAr: "متوسط",
+        { max: 100, face: "🙂", labelAr: "متوسط",
           adviceAr: "غبار خفيف؛ يُنصح بحذر الفئات الحساسة.",
           top: "#7a6d52", mid: "#a89a78", bot: "#d2c8b0", dust: 0.24, speed: "26s",
           badgeBg: "rgba(138, 154, 91, 0.42)",  badgeBorder: "rgba(138, 154, 91, 0.62)" },
@@ -806,12 +763,12 @@
           top: "#7d5f42", mid: "#a87d54", bot: "#d2b28a", dust: 0.48, speed: "19s",
           badgeBg: "rgba(176, 160, 78, 0.44)",  badgeBorder: "rgba(176, 160, 78, 0.64)" },
 
-        { max: 200, face: "😟", labelAr: "غير صحي",
+        { max: 200, face: "🤧", labelAr: "غير صحي",
           adviceAr: "غبار كثيف؛ قلل البقاء خارج المنزل.",
           top: "#6a4738", mid: "#966650", bot: "#c09a84", dust: 0.74, speed: "14s",
           badgeBg: "rgba(180, 124, 80, 0.46)",  badgeBorder: "rgba(180, 124, 80, 0.66)" },
 
-        { max: 999, face: "😰", labelAr: "خطير",
+        { max: 999, face: "😵‍💫", labelAr: "خطير",
           adviceAr: "عاصفة ترابية شديدة؛ ابقَ في الداخل.",
           top: "#443029", mid: "#6a4e40", bot: "#96796a", dust: 0.94, speed: "9s",
           badgeBg: "rgba(127, 60, 52, 0.58)",   badgeBorder: "rgba(127, 60, 52, 0.80)" }
@@ -1008,8 +965,6 @@
         el("aqi").textContent       = String(hour.aqi);
         el("pm").textContent        = hour.pm10 + " µg/m³ PM10";
         el("advice").textContent    = theme.adviceAr;
-
-        el("scaleMarker").style.left = rtlPos(hour.aqi / 300) + "%";
 
         setBirds(!hour.night && hour.aqi <= 50);
       }
