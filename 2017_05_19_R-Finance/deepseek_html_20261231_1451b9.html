@@ -164,8 +164,153 @@
       to   { transform: translate3d(80px, 0, 0); }
     }
 
-    @media (prefers-reduced-motion: reduce) {
-      .dust, .dust::after { animation: none; }
+    /* ---------- Landing (city chooser) ---------- */
+    .landing {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: calc(env(safe-area-inset-top, 0px) + 22px) 18px
+               calc(env(safe-area-inset-bottom, 0px) + 26px);
+      background: linear-gradient(180deg, rgba(8,12,20,.58), rgba(8,12,20,.78));
+      -webkit-backdrop-filter: blur(7px) saturate(120%);
+      backdrop-filter: blur(7px) saturate(120%);
+      transition: transform 640ms cubic-bezier(.22,1,.36,1),
+                  opacity 420ms ease,
+                  visibility 0s linear 0s;
+      will-change: transform, opacity;
+    }
+
+    .landing.hidden {
+      transform: translate3d(0, -100%, 0);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: transform 640ms cubic-bezier(.22,1,.36,1),
+                  opacity 420ms ease,
+                  visibility 0s linear 640ms;
+    }
+
+    .landing-inner {
+      margin: auto;
+      width: 100%;
+      max-width: 440px;
+    }
+
+    .landing-head {
+      margin-bottom: 18px;
+      text-align: center;
+    }
+
+    .landing-title {
+      margin: 0;
+      font-size: 1.5rem;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      text-shadow: 0 1px 12px rgba(0, 0, 0, 0.32);
+    }
+
+    .landing-sub {
+      margin: 6px 0 0;
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+
+    .city-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .city-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      width: 100%;
+      padding: 15px 16px;
+      font: inherit;
+      color: var(--text);
+      text-align: start;
+      cursor: pointer;
+      border-radius: 20px;
+      background: rgba(12, 18, 28, 0.42);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      -webkit-backdrop-filter: blur(14px) saturate(130%);
+      backdrop-filter: blur(14px) saturate(130%);
+      -webkit-appearance: none;
+      appearance: none;
+      transition: transform 180ms ease, background 180ms ease, border-color 180ms ease;
+    }
+
+    .city-card:active {
+      transform: scale(0.985);
+      background: rgba(12, 18, 28, 0.62);
+    }
+
+    .city-card.is-current {
+      border-color: rgba(255, 255, 255, 0.62);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.24);
+    }
+
+    .city-info {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .city-name {
+      font-size: 1.1rem;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+
+    .city-gov {
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+
+    .city-preview {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .city-metrics {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .city-aqi {
+      font-size: 0.86rem;
+      font-weight: 700;
+    }
+
+    .city-pm {
+      font-size: 0.70rem;
+      color: var(--muted);
+    }
+
+    .city-face {
+      font-size: 1.7rem;
+      line-height: 1;
+      filter: saturate(0.85);
+    }
+
+    .landing-note {
+      margin-top: 16px;
+      text-align: center;
+      font-size: 0.72rem;
+      color: var(--muted);
+      opacity: 0.85;
     }
 
     /* ---------- Layout ---------- */
@@ -187,6 +332,12 @@
       display: flex;
       flex-direction: column;
       gap: 12px;
+      animation: rise 640ms cubic-bezier(.22,1,.36,1) both;
+    }
+
+    @keyframes rise {
+      from { opacity: 0; transform: translate3d(0, 28px, 0); }
+      to   { opacity: 1; transform: translate3d(0, 0, 0); }
     }
 
     /* ---------- Toolbar ---------- */
@@ -202,45 +353,45 @@
       border: 1px solid var(--glass-border);
     }
 
-    .select-wrap {
-      position: relative;
+    .city-chip {
       flex: 1 1 auto;
-      min-width: 0;
-    }
-
-    .select-wrap select {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
       width: 100%;
-      -webkit-appearance: none;
-      appearance: none;
+      min-height: 44px;
+      padding: 11px 14px;
       font: inherit;
       font-weight: 600;
       font-size: 0.95rem;
       line-height: 1.2;
-      min-height: 44px;
       color: var(--text);
       background: rgba(255, 255, 255, 0.07);
       border: 1px solid rgba(255, 255, 255, 0.12);
       border-radius: 12px;
-      padding: 11px 12px 11px 36px;
       cursor: pointer;
+      -webkit-appearance: none;
+      appearance: none;
+      text-align: start;
+      transition: background 160ms ease;
     }
 
-    .select-wrap select option {
-      background: #101826;
-      color: #dfe6ec;
+    .city-chip:active { background: rgba(255, 255, 255, 0.14); }
+
+    .chip-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
-    .select-wrap::after {
-      content: "";
-      position: absolute;
-      top: 50%;
-      left: 14px;
+    .chip-chev {
+      flex: 0 0 auto;
       width: 7px;
       height: 7px;
       border-left: 2px solid var(--muted);
       border-bottom: 2px solid var(--muted);
-      transform: translateY(-70%) rotate(45deg);
-      pointer-events: none;
+      transform: rotate(-45deg) translateY(-2px);
     }
 
     /* ---------- Widget card ---------- */
@@ -308,7 +459,7 @@
       filter: saturate(0.85);
     }
 
-    /* AQI value inside a circle tinted by the AQI level */
+    /* Severity circle: percentage of the 0–500 AQI scale */
     .aqi-circle {
       flex: 0 0 auto;
       width: 56px;
@@ -317,9 +468,10 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 1.28rem;
+      font-size: 1.08rem;
       font-weight: 800;
       line-height: 1;
+      letter-spacing: -0.02em;
       color: #ffffff;
       font-variant-numeric: tabular-nums;
       text-shadow: 0 1px 3px rgba(0, 0, 0, 0.38);
@@ -343,7 +495,8 @@
 
     .pm {
       margin-top: 6px;
-      font-size: 0.78rem;
+      font-size: 0.76rem;
+      line-height: 1.4;
       color: var(--muted);
       font-variant-numeric: tabular-nums;
     }
@@ -517,7 +670,9 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-      * { transition-duration: 0.01ms !important; }
+      .dust, .dust::after { animation: none; }
+      .landing, .landing.hidden { transition-duration: 0.01ms !important; }
+      .app-inner { animation: none; }
     }
   </style>
 </head>
@@ -629,13 +784,28 @@
     <div class="dust"></div>
   </div>
 
+  <!-- Landing: pick a city -->
+  <div class="landing" id="landing" role="dialog" aria-modal="true"
+       aria-labelledby="landingTitle">
+    <div class="landing-inner">
+      <div class="landing-head">
+        <h1 id="landingTitle" class="landing-title">اختر مدينتك</h1>
+        <p class="landing-sub">لمعاينة جودة الهواء بالساعة</p>
+      </div>
+      <div class="city-list" id="cityList"></div>
+      <div class="landing-note">يمكنك تغيير المدينة لاحقًا من الأعلى</div>
+    </div>
+  </div>
+
   <main class="app">
     <div class="app-inner">
 
-      <section class="toolbar" aria-label="اختيار المدينة">
-        <div class="select-wrap">
-          <select id="citySelect" aria-label="اختر المدينة"></select>
-        </div>
+      <section class="toolbar" aria-label="المدينة">
+        <button id="cityChip" class="city-chip" type="button"
+                aria-haspopup="dialog" aria-controls="landing">
+          <span id="chipName" class="chip-name">—</span>
+          <span class="chip-chev" aria-hidden="true"></span>
+        </button>
       </section>
 
       <section class="widget">
@@ -650,7 +820,7 @@
           <div class="hero-left">
             <div id="face" class="face" aria-hidden="true">🙂</div>
             <div id="aqiCircle" class="aqi-circle" role="img"
-                 aria-label="مؤشر جودة الهواء">0</div>
+                 aria-label="شدة تلوث الهواء">0%</div>
           </div>
           <div class="hero-right">
             <div id="advice" class="advice">—</div>
@@ -664,7 +834,7 @@
 
 
         <div class="source">
-          © 2026 جودة هواء العراق — iraqairquality.com · «للبحث والتوعية العامة» · محاكاة عددية ومعالجة: د. عمر الذويني · <a href="https://iraqairquality.com" target="_blank" rel="noopener">المعلومات الكاملة ↗</a> · <a href="mailto:omar@althuwaynee.org">تواصل: omar@althuwaynee.org</a>
+          © 2026 جودة هواء العراق — iraqairquality.com · «للبحث والتوعية العامة» · محاكاة عددية ومعالجة: د. عمر الثويني · <a href="https://iraqairquality.com" target="_blank" rel="noopener">المعلومات الكاملة ↗</a> · <a href="mailto:omar@althuwaynee.org">تواصل: omar@althuwaynee.org</a>
         </div>
       </section>
 
@@ -679,6 +849,7 @@
       const CITIES = {
         kadhimiya: {
           ar: "بغداد — الكاظمية",
+          govAr: "محافظة بغداد",
           hours: [
             { time: "09:00", pm10: 83,  aqi: 65,  night: false, now: true },
             { time: "10:00", pm10: 95,  aqi: 72,  night: false },
@@ -708,6 +879,7 @@
         },
         ramadi: {
           ar: "الرمادي",
+          govAr: "محافظة الأنبار",
           hours: [
             { time: "09:00", pm10: 145, aqi: 105, night: false, now: true },
             { time: "10:00", pm10: 180, aqi: 135, night: false },
@@ -737,6 +909,7 @@
         },
         alam: {
           ar: "العلم",
+          govAr: "محافظة صلاح الدين",
           hours: [
             { time: "09:00", pm10: 48,  aqi: 39,  night: false, now: true },
             { time: "10:00", pm10: 58,  aqi: 46,  night: false },
@@ -800,21 +973,28 @@
         "تموز", "آب", "أيلول", "تشرين أول", "تشرين ثاني", "كانون أول"
       ];
 
+      const STORAGE_KEY = "iraq_dust_city_v1";
+
       /* ---------------- State ---------------- */
       const root = document.documentElement;
       const el = (id) => document.getElementById(id);
       const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-      const citySelect = el("citySelect");
+      const landing    = el("landing");
+      const cityList   = el("cityList");
+      const cityChip   = el("cityChip");
+      const chipName   = el("chipName");
       const hoursStrip = el("hoursStrip");
       const themeColor = el("themeColor");
       const skyLayers  = [el("skyA"), el("skyB")];
 
       const params = new URLSearchParams(location.search);
 
-      let currentCity    = CITIES[params.get("city")] ? params.get("city") : "alam";
+      let currentCity    = "alam";   // data shown behind the landing
       let currentHourIdx = 0;
       let stripKey       = "";
+      let hasCity        = false;
+      let landingOpen    = false;
 
       const baseDate = new Date();
       baseDate.setHours(0, 0, 0, 0);
@@ -838,6 +1018,11 @@
         let h12 = hh % 12;
         if (h12 === 0) h12 = 12;
         return h12 + ":" + String(mm).padStart(2, "0") + " " + suffix;
+      }
+
+      /* Severity as % of the 0–500 AQI scale (400 → 80%, 500 → 100%) */
+      function severityPct(aqi) {
+        return Math.max(0, Math.min(100, Math.round(aqi / 500 * 100)));
       }
 
       /* ---------------- Background crossfade ---------------- */
@@ -975,28 +1160,93 @@
       function updateCard(city, hour, theme) {
         const dateStr   = fmtDate(addDays(baseDate, hour.day || 0));
         const timeLabel = formatTimeAr(hour.time);
+        const pct       = severityPct(hour.aqi);
+
+        chipName.textContent = city.ar;
 
         el("timeTitle").textContent =
           hour.now ? ("الآن · " + timeLabel) : timeLabel;
         el("dateSub").textContent = dateStr;
 
-        el("face").textContent      = theme.face;
-        el("aqiCircle").textContent = String(hour.aqi);
-        el("aqiCircle").setAttribute("aria-label", "مؤشر جودة الهواء " + hour.aqi);
-        el("pm").textContent        = hour.pm10 + " µg/m³ PM10";
-        el("advice").textContent    = theme.adviceAr;
+        el("face").textContent = theme.face;
+
+        /* circle = severity % of the 0–500 scale */
+        el("aqiCircle").textContent = pct + "%";
+        el("aqiCircle").setAttribute(
+          "aria-label",
+          "شدة تلوث الهواء " + pct + " بالمئة"
+        );
+
+        /* small line: PM10 + AQI value side by side */
+        el("pm").textContent =
+          hour.pm10 + " µg/m³ PM10 · AQI " + hour.aqi;
+
+        el("advice").textContent = theme.adviceAr;
 
         setBirds(!hour.night && hour.aqi <= 50);
       }
 
-      function buildSelect() {
-        citySelect.innerHTML = Object.keys(CITIES).map(function (key) {
-          return '<option value="' + key + '"' +
-                 (key === currentCity ? " selected" : "") + ">" +
-                 CITIES[key].ar + "</option>";
+      /* ---------------- Landing ---------------- */
+      function buildLanding() {
+        cityList.innerHTML = Object.keys(CITIES).map(function (key) {
+          const c = CITIES[key];
+          const nowHour = c.hours.find(function (h) { return h.now; }) || c.hours[0];
+          const t = getTheme(nowHour.aqi);
+          const current = hasCity && key === currentCity;
+
+          return (
+            '<button class="city-card' + (current ? " is-current" : "") + '"' +
+            ' type="button" data-city="' + key + '"' +
+            (current ? ' aria-current="true"' : "") + '>' +
+              '<span class="city-info">' +
+                '<span class="city-name">' + c.ar + "</span>" +
+                '<span class="city-gov">' + c.govAr + "</span>" +
+              "</span>" +
+              '<span class="city-preview">' +
+                '<span class="city-metrics">' +
+                  '<span class="city-aqi">AQI ' + nowHour.aqi + "</span>" +
+                  '<span class="city-pm">' + nowHour.pm10 + " µg/m³</span>" +
+                "</span>" +
+                '<span class="city-face" aria-hidden="true">' + t.face + "</span>" +
+              "</span>" +
+            "</button>"
+          );
         }).join("");
       }
 
+      function openLanding() {
+        if (landingOpen) return;
+        landingOpen = true;
+        buildLanding();
+        landing.classList.remove("hidden");
+        landing.setAttribute("aria-hidden", "false");
+      }
+
+      function closeLanding() {
+        if (!landingOpen) return;
+        landingOpen = false;
+        landing.classList.add("hidden");
+        landing.setAttribute("aria-hidden", "true");
+      }
+
+      function chooseCity(key) {
+        if (!CITIES[key]) return;
+        currentCity = key;
+        currentHourIdx = 0;
+        stripKey = "";
+        hasCity = true;
+
+        try { localStorage.setItem(STORAGE_KEY, key); } catch (_) {}
+
+        render(true);
+        closeLanding();
+        ensureVisible(0);
+
+        /* move focus to the city chip so keyboard users land inside the widget */
+        try { cityChip.focus({ preventScroll: true }); } catch (_) {}
+      }
+
+      /* ---------------- Strip ---------------- */
       function buildStrip(city) {
         const key = currentCity;
         if (stripKey === key) return;
@@ -1066,7 +1316,8 @@
 
       function syncURL() {
         const url = new URL(location.href);
-        url.searchParams.set("city", currentCity);
+        if (hasCity) url.searchParams.set("city", currentCity);
+        else url.searchParams.delete("city");
         try { history.replaceState(null, "", url.toString()); } catch (_) {}
       }
 
@@ -1088,7 +1339,6 @@
         const hour  = city.hours[currentHourIdx];
         const theme = getTheme(hour.aqi);
 
-        buildSelect();
         buildStrip(city);
         syncSelection();
 
@@ -1113,12 +1363,22 @@
       }
 
       /* ---------------- Events ---------------- */
-      citySelect.addEventListener("change", function (e) {
-        currentCity = e.target.value;
-        currentHourIdx = 0;
-        stripKey = "";
-        render(true);
-        ensureVisible(0);
+      cityChip.addEventListener("click", function () {
+        openLanding();
+      });
+
+      cityList.addEventListener("click", function (e) {
+        const card = e.target.closest(".city-card");
+        if (!card) return;
+        chooseCity(card.dataset.city);
+      });
+
+      landing.addEventListener("keydown", function (e) {
+        if (e.key === "Escape" && hasCity) {
+          e.preventDefault();
+          closeLanding();
+          try { cityChip.focus({ preventScroll: true }); } catch (_) {}
+        }
       });
 
       hoursStrip.addEventListener("click", function (e) {
@@ -1152,8 +1412,28 @@
 
       /* ---------------- Boot ---------------- */
       buildStars();
-      render(false);
-      ensureVisible(currentHourIdx);
+
+      /* Priority: ?city= → last saved city → show landing */
+      let stored = null;
+      try { stored = localStorage.getItem(STORAGE_KEY); } catch (_) {}
+
+      const paramCity = params.get("city");
+      const initial = CITIES[paramCity] ? paramCity
+                    : (CITIES[stored] ? stored : null);
+
+      if (initial) {
+        currentCity = initial;
+        hasCity = true;
+        render(false);
+        ensureVisible(currentHourIdx);
+        landing.classList.add("hidden");
+        landing.setAttribute("aria-hidden", "true");
+      } else {
+        /* Show the default city behind the landing for context */
+        render(false);
+        ensureVisible(0);
+        openLanding();
+      }
     })();
   </script>
 </body>
