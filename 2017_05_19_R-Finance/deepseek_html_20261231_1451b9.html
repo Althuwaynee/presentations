@@ -437,21 +437,12 @@
       letter-spacing: 0.02em;
       color: var(--muted);
       font-variant-numeric: tabular-nums;
+      white-space: nowrap;
     }
 
     .hour-row[aria-selected="true"] .h-time {
       color: #f0f4f8;
       font-weight: 600;
-    }
-
-    .now-dot {
-      display: inline-block;
-      width: 5px;
-      height: 5px;
-      border-radius: 50%;
-      background: #9fb4c8;
-      margin-inline-start: 4px;
-      vertical-align: middle;
     }
 
     .h-face {
@@ -650,8 +641,8 @@
       <section class="widget">
         <header class="head">
           <div>
-            <h1 id="cityTitle" class="city-title">—</h1>
-            <div id="citySub" class="sub">—</div>
+            <h1 id="timeTitle" class="city-title">—</h1>
+            <div id="dateSub" class="sub">—</div>
           </div>
         </header>
 
@@ -671,6 +662,7 @@
              aria-label="توقعات الغبار بالساعة" aria-orientation="vertical"></div>
 
 
+
         <div class="source">
           © 2026 جودة هواء العراق — iraqairquality.com · «للبحث والتوعية العامة» · محاكاة عددية ومعالجة: د. عمر الذويني · <a href="https://iraqairquality.com" target="_blank" rel="noopener">المعلومات الكاملة ↗</a> · <a href="mailto:omar@althuwaynee.org">تواصل: omar@althuwaynee.org</a>
         </div>
@@ -683,48 +675,93 @@
     (function () {
       "use strict";
 
-      /* ---------------- Data (Arabic only) ---------------- */
+      /* ---------------- Data (Arabic only, hourly) ---------------- */
       const CITIES = {
         kadhimiya: {
           ar: "بغداد — الكاظمية",
-          govAr: "محافظة بغداد",
           hours: [
             { time: "09:00", pm10: 83,  aqi: 65,  night: false, now: true },
+            { time: "10:00", pm10: 95,  aqi: 72,  night: false },
+            { time: "11:00", pm10: 108, aqi: 82,  night: false },
             { time: "12:00", pm10: 128, aqi: 92,  night: false },
+            { time: "13:00", pm10: 155, aqi: 115, night: false },
+            { time: "14:00", pm10: 188, aqi: 142, night: false },
             { time: "15:00", pm10: 215, aqi: 165, night: false },
+            { time: "16:00", pm10: 205, aqi: 158, night: false },
+            { time: "17:00", pm10: 190, aqi: 148, night: false },
             { time: "18:00", pm10: 175, aqi: 134, night: true  },
+            { time: "19:00", pm10: 140, aqi: 110, night: true  },
+            { time: "20:00", pm10: 115, aqi: 90,  night: true  },
             { time: "21:00", pm10: 96,  aqi: 72,  night: true  },
+            { time: "22:00", pm10: 82,  aqi: 62,  night: true  },
+            { time: "23:00", pm10: 68,  aqi: 52,  night: true  },
             { time: "00:00", pm10: 54,  aqi: 44,  night: true  },
+            { time: "01:00", pm10: 48,  aqi: 40,  night: true  },
+            { time: "02:00", pm10: 44,  aqi: 37,  night: true  },
             { time: "03:00", pm10: 41,  aqi: 35,  night: true  },
-            { time: "06:00", pm10: 62,  aqi: 51,  night: false }
+            { time: "04:00", pm10: 45,  aqi: 38,  night: true  },
+            { time: "05:00", pm10: 52,  aqi: 43,  night: true  },
+            { time: "06:00", pm10: 62,  aqi: 51,  night: false },
+            { time: "07:00", pm10: 72,  aqi: 58,  night: false },
+            { time: "08:00", pm10: 78,  aqi: 62,  night: false }
           ]
         },
         ramadi: {
           ar: "الرمادي",
-          govAr: "محافظة الأنبار",
           hours: [
             { time: "09:00", pm10: 145, aqi: 105, night: false, now: true },
+            { time: "10:00", pm10: 180, aqi: 135, night: false },
+            { time: "11:00", pm10: 225, aqi: 172, night: false },
             { time: "12:00", pm10: 260, aqi: 210, night: false },
+            { time: "13:00", pm10: 290, aqi: 240, night: false },
+            { time: "14:00", pm10: 320, aqi: 265, night: false },
             { time: "15:00", pm10: 340, aqi: 285, night: false },
+            { time: "16:00", pm10: 310, aqi: 260, night: false },
+            { time: "17:00", pm10: 265, aqi: 215, night: false },
             { time: "18:00", pm10: 220, aqi: 170, night: true  },
+            { time: "19:00", pm10: 180, aqi: 140, night: true  },
+            { time: "20:00", pm10: 152, aqi: 115, night: true  },
             { time: "21:00", pm10: 130, aqi: 95,  night: true  },
+            { time: "22:00", pm10: 115, aqi: 85,  night: true  },
+            { time: "23:00", pm10: 100, aqi: 75,  night: true  },
             { time: "00:00", pm10: 88,  aqi: 68,  night: true  },
+            { time: "01:00", pm10: 82,  aqi: 64,  night: true  },
+            { time: "02:00", pm10: 78,  aqi: 61,  night: true  },
             { time: "03:00", pm10: 76,  aqi: 60,  night: true  },
-            { time: "06:00", pm10: 112, aqi: 84,  night: false }
+            { time: "04:00", pm10: 82,  aqi: 64,  night: true  },
+            { time: "05:00", pm10: 94,  aqi: 72,  night: true  },
+            { time: "06:00", pm10: 112, aqi: 84,  night: false },
+            { time: "07:00", pm10: 124, aqi: 92,  night: false },
+            { time: "08:00", pm10: 132, aqi: 98,  night: false }
           ]
         },
         alam: {
           ar: "العلم",
-          govAr: "محافظة صلاح الدين",
           hours: [
             { time: "09:00", pm10: 48,  aqi: 39,  night: false, now: true },
+            { time: "10:00", pm10: 58,  aqi: 46,  night: false },
+            { time: "11:00", pm10: 66,  aqi: 52,  night: false },
             { time: "12:00", pm10: 74,  aqi: 58,  night: false },
+            { time: "13:00", pm10: 88,  aqi: 68,  night: false },
+            { time: "14:00", pm10: 102, aqi: 78,  night: false },
             { time: "15:00", pm10: 118, aqi: 87,  night: false },
+            { time: "16:00", pm10: 108, aqi: 82,  night: false },
+            { time: "17:00", pm10: 98,  aqi: 75,  night: false },
             { time: "18:00", pm10: 92,  aqi: 69,  night: true  },
+            { time: "19:00", pm10: 74,  aqi: 58,  night: true  },
+            { time: "20:00", pm10: 62,  aqi: 50,  night: true  },
             { time: "21:00", pm10: 55,  aqi: 45,  night: true  },
+            { time: "22:00", pm10: 48,  aqi: 40,  night: true  },
+            { time: "23:00", pm10: 42,  aqi: 35,  night: true  },
             { time: "00:00", pm10: 36,  aqi: 30,  night: true  },
+            { time: "01:00", pm10: 34,  aqi: 28,  night: true  },
+            { time: "02:00", pm10: 32,  aqi: 27,  night: true  },
             { time: "03:00", pm10: 32,  aqi: 27,  night: true  },
-            { time: "06:00", pm10: 44,  aqi: 37,  night: false }
+            { time: "04:00", pm10: 35,  aqi: 29,  night: true  },
+            { time: "05:00", pm10: 39,  aqi: 32,  night: true  },
+            { time: "06:00", pm10: 44,  aqi: 37,  night: false },
+            { time: "07:00", pm10: 51,  aqi: 42,  night: false },
+            { time: "08:00", pm10: 56,  aqi: 46,  night: false }
           ]
         }
       };
@@ -936,10 +973,12 @@
       }
 
       function updateCard(city, hour, theme) {
-        const dateStr = fmtDate(addDays(baseDate, hour.day || 0));
+        const dateStr   = fmtDate(addDays(baseDate, hour.day || 0));
+        const timeLabel = formatTimeAr(hour.time);
 
-        el("cityTitle").textContent = city.ar;
-        el("citySub").textContent   = city.govAr + " • " + formatTimeAr(hour.time) + " • " + dateStr;
+        el("timeTitle").textContent =
+          hour.now ? ("الآن · " + timeLabel) : timeLabel;
+        el("dateSub").textContent = dateStr;
 
         el("face").textContent      = theme.face;
         el("aqiCircle").textContent = String(hour.aqi);
@@ -986,9 +1025,9 @@
           }
 
           const t = getTheme(item.aqi);
-          const label = formatTimeAr(item.time);
+          const timeLabel = formatTimeAr(item.time);
+          const label = item.now ? ("الآن " + timeLabel) : timeLabel;
           const pos = rtlPos(item.aqi / 300);
-          const nowDot = item.now ? '<span class="now-dot" aria-hidden="true"></span>' : "";
           const dayLabel = fmtDate(addDays(baseDate, item.day));
 
           /* AQI bar on every row, including the first (now) reading */
@@ -1004,7 +1043,7 @@
             ' tabindex="' + (idx === currentHourIdx ? "0" : "-1") + '"' +
             ' aria-label="' + dayLabel + "، " + label +
               "، مؤشر الهواء " + item.aqi + "، الغبار " + item.pm10 + '">' +
-              '<span class="h-time">' + label + nowDot + "</span>" +
+              '<span class="h-time">' + label + "</span>" +
               '<span class="h-face" aria-hidden="true">' + t.face + "</span>" +
               '<span class="h-pm">' + item.pm10 + "</span>" +
               bar +
