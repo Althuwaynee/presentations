@@ -354,6 +354,7 @@
     }
 
     .city-chip {
+      position: relative;
       flex: 1 1 auto;
       display: flex;
       align-items: center;
@@ -378,6 +379,32 @@
     }
 
     .city-chip:active { background: rgba(255, 255, 255, 0.14); }
+
+    /* Pulsing hint dot: shown until user has picked a city once */
+    .chip-hint {
+      position: absolute;
+      top: 7px;
+      inset-inline-end: 7px;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #f0d98c;
+      box-shadow: 0 0 0 0 rgba(240, 217, 140, 0.55);
+      animation: chipPulse 1.8s ease-out infinite;
+      pointer-events: none;
+      transition: opacity 240ms ease, visibility 240ms ease;
+    }
+
+    .chip-hint.hidden {
+      opacity: 0;
+      visibility: hidden;
+    }
+
+    @keyframes chipPulse {
+      0%   { box-shadow: 0 0 0 0 rgba(240, 217, 140, 0.55); }
+      70%  { box-shadow: 0 0 0 10px rgba(240, 217, 140, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(240, 217, 140, 0); }
+    }
 
     .chip-name {
       overflow: hidden;
@@ -671,6 +698,7 @@
 
     @media (prefers-reduced-motion: reduce) {
       .dust, .dust::after { animation: none; }
+      .chip-hint { animation: none; }
       .landing, .landing.hidden { transition-duration: 0.01ms !important; }
       .app-inner { animation: none; }
     }
@@ -802,8 +830,10 @@
 
       <section class="toolbar" aria-label="المدينة">
         <button id="cityChip" class="city-chip" type="button"
-                aria-haspopup="dialog" aria-controls="landing">
+                aria-haspopup="dialog" aria-controls="landing"
+                title="اضغط لتغيير المدينة">
           <span id="chipName" class="chip-name">—</span>
+          <span id="chipHint" class="chip-hint" aria-hidden="true"></span>
           <span class="chip-chev" aria-hidden="true"></span>
         </button>
       </section>
@@ -831,6 +861,9 @@
         <div id="hoursStrip" class="hours" role="tablist"
              aria-label="توقعات الغبار بالساعة" aria-orientation="vertical"></div>
 
+        <div class="foot">
+          <span id="hint">اضغط ساعة لمعاينة الجو</span>
+        </div>
 
         <div class="source">
           © 2026 جودة هواء العراق — iraqairquality.com · «للبحث والتوعية العامة» · محاكاة عددية ومعالجة: د. عمر الذويني · <a href="https://iraqairquality.com" target="_blank" rel="noopener">المعلومات الكاملة ↗</a> · <a href="mailto:omar@althuwaynee.org">تواصل: omar@althuwaynee.org</a>
@@ -972,7 +1005,9 @@
         "تموز", "آب", "أيلول", "تشرين أول", "تشرين ثاني", "كانون أول"
       ];
 
+      /* localStorage keys */
       const STORAGE_KEY = "iraq_dust_city_v1";
+      const PICKED_KEY  = "iraq_dust_city_picked_v1";
 
       /* ---------------- State ---------------- */
       const root = document.documentElement;
@@ -983,6 +1018,7 @@
       const cityList   = el("cityList");
       const cityChip   = el("cityChip");
       const chipName   = el("chipName");
+      const chipHint   = el("chipHint");
       const hoursStrip = el("hoursStrip");
       const themeColor = el("themeColor");
       const skyLayers  = [el("skyA"), el("skyB")];
@@ -994,6 +1030,7 @@
       let stripKey       = "";
       let hasCity        = false;
       let landingOpen    = false;
+      let pickedOnce     = false;    // true once user has picked a city via UI
 
       const baseDate = new Date();
       baseDate.setHours(0, 0, 0, 0);
@@ -1156,12 +1193,22 @@
         }
       }
 
+      /* Show pulsing dot only while a city exists but the user hasn't picked one */
+      function syncHint() {
+        const show = hasCity && !pickedOnce;
+        chipHint.classList.toggle("hidden", !show);
+      }
+
       function updateCard(city, hour, theme) {
         const dateStr   = fmtDate(addDays(baseDate, hour.day || 0));
         const timeLabel = formatTimeAr(hour.time);
         const pct       = severityPct(hour.aqi);
 
         chipName.textContent = city.ar;
+        cityChip.setAttribute(
+          "aria-label",
+          "المدينة: " + city.ar + " — اضغط لتغيير المدينة"
+        );
 
         el("timeTitle").textContent =
           hour.now ? ("الآن · " + timeLabel) : timeLabel;
@@ -1183,6 +1230,7 @@
         el("advice").textContent = theme.adviceAr;
 
         setBirds(!hour.night && hour.aqi <= 50);
+        syncHint();
       }
 
       /* ---------------- Landing ---------------- */
@@ -1234,14 +1282,17 @@
         currentHourIdx = 0;
         stripKey = "";
         hasCity = true;
+        pickedOnce = true;
 
-        try { localStorage.setItem(STORAGE_KEY, key); } catch (_) {}
+        try {
+          localStorage.setItem(STORAGE_KEY, key);
+          localStorage.setItem(PICKED_KEY, "1");
+        } catch (_) {}
 
         render(true);
         closeLanding();
         ensureVisible(0);
 
-        /* move focus to the city chip so keyboard users land inside the widget */
         try { cityChip.focus({ preventScroll: true }); } catch (_) {}
       }
 
@@ -1251,7 +1302,6 @@
         if (stripKey === key) return;
         stripKey = key;
 
-        /* Assign a day index: crossing midnight bumps the day. */
         let day = 0;
         let prev = null;
         city.hours.forEach(function (h) {
@@ -1279,7 +1329,6 @@
           const pos = rtlPos(item.aqi / 300);
           const dayLabel = fmtDate(addDays(baseDate, item.day));
 
-          /* AQI bar on every row, including the first (now) reading */
           const bar =
             '<span class="h-bar" aria-hidden="true">' +
               '<span class="h-dot" style="left:' + pos + '%"></span>' +
@@ -1412,13 +1461,19 @@
       /* ---------------- Boot ---------------- */
       buildStars();
 
-      /* Priority: ?city= → last saved city → show landing */
+      /* Priority: ?city= → last saved city → landing */
       let stored = null;
-      try { stored = localStorage.getItem(STORAGE_KEY); } catch (_) {}
+      let storedPicked = false;
+      try {
+        stored = localStorage.getItem(STORAGE_KEY);
+        storedPicked = localStorage.getItem(PICKED_KEY) === "1";
+      } catch (_) {}
 
       const paramCity = params.get("city");
       const initial = CITIES[paramCity] ? paramCity
                     : (CITIES[stored] ? stored : null);
+
+      pickedOnce = storedPicked;
 
       if (initial) {
         currentCity = initial;
