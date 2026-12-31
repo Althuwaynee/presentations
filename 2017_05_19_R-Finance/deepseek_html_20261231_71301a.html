@@ -26,11 +26,15 @@
       --circle-bg: rgba(95, 138, 111, 0.62);
       --circle-border: rgba(95, 138, 111, 0.95);
 
-      /* AQI-aligned gradient: right = 0 (green), left = 300+ (dark red).
-         Stops at 16.7% (AQI 50), 33.3% (100), 50% (150), 66.7% (200). */
+      /* 6 equal AQI bands (each 1/6 of the bar).
+         to left: 0% (green) at RIGHT edge, 100% (maroon) at LEFT edge. */
       --bar-grad: linear-gradient(to left,
-        #5f8a6f 0%, #8a9a5b 16.7%, #b0a04e 33.3%,
-        #b47c50 50%, #a25a4a 66.7%, #7f3c34 100%);
+        #5f8a6f 0%,     #5f8a6f 16.5%,
+        #a89540 16.8%,  #a89540 33.1%,
+        #c07a45 33.5%,  #c07a45 49.8%,
+        #a8554a 50.2%,  #a8554a 66.5%,
+        #8a5a7a 66.8%,  #8a5a7a 83.1%,
+        #7a3a30 83.5%,  #7a3a30 100%);
     }
 
     * { box-sizing: border-box; }
@@ -380,7 +384,6 @@
 
     .city-chip:active { background: rgba(255, 255, 255, 0.14); }
 
-    /* Pulsing hint dot: shown until user has picked a city once */
     .chip-hint {
       position: absolute;
       top: 7px;
@@ -486,7 +489,6 @@
       filter: saturate(0.85);
     }
 
-    /* Severity circle: percentage of the 0–500 AQI scale */
     .aqi-circle {
       flex: 0 0 auto;
       width: 56px;
@@ -544,7 +546,6 @@
 
     .hours::-webkit-scrollbar { display: none; }
 
-    /* Each day is one glassy panel; hours inside are flat + divided by white lines */
     .day-group {
       display: flex;
       flex-direction: column;
@@ -598,7 +599,6 @@
       transition: background 180ms ease, box-shadow 180ms ease;
     }
 
-    /* simple white divider between consecutive hours */
     .hour-row + .hour-row {
       border-top: 1px solid rgba(255, 255, 255, 0.13);
     }
@@ -734,7 +734,7 @@
       <circle cx="60" cy="60" r="24" fill="#f0d98c"/>
     </svg>
 
-    <!-- CRESCENT MOON — same 24r disc at the same spot, no clock -->
+    <!-- CRESCENT MOON -->
     <svg class="moon" viewBox="0 0 120 120">
       <defs>
         <mask id="moonMask">
@@ -748,7 +748,7 @@
       </g>
     </svg>
 
-    <!-- SPARKLING STARS (built in JS) -->
+    <!-- SPARKLING STARS -->
     <svg class="stars" id="starsSvg" viewBox="0 0 400 400"
          preserveAspectRatio="xMidYMid slice"></svg>
 
@@ -971,7 +971,8 @@
         }
       };
 
-      /* Emoji story: happy → calm → mask → exhale → dizzy (polite) */
+      /* 6 AQI bands, equal 1/6 slices on the severity bar.
+         Face progression: happy → calm → mask → exhale → dizzy → knocked-out. */
       const THEMES = [
         { max: 50,  face: "😊", labelAr: "جيد",
           adviceAr: "هواء نقي مناسب للأنشطة الخارجية.",
@@ -981,22 +982,27 @@
         { max: 100, face: "🙂", labelAr: "متوسط",
           adviceAr: "غبار خفيف؛ يُنصح بحذر الفئات الحساسة.",
           top: "#7a6d52", mid: "#a89a78", bot: "#d2c8b0", dust: 0.24, speed: "26s",
-          circleBg: "rgba(138, 154, 91, 0.62)",  circleBorder: "rgba(138, 154, 91, 0.95)" },
+          circleBg: "rgba(168, 149, 64, 0.62)",  circleBorder: "rgba(168, 149, 64, 0.95)" },
 
         { max: 150, face: "😷", labelAr: "حساس",
           adviceAr: "غبار ملحوظ؛ يُفضل ارتداء كمامة بالخارج.",
           top: "#7d5f42", mid: "#a87d54", bot: "#d2b28a", dust: 0.48, speed: "19s",
-          circleBg: "rgba(176, 160, 78, 0.66)",  circleBorder: "rgba(176, 160, 78, 0.95)" },
+          circleBg: "rgba(192, 122, 69, 0.66)",  circleBorder: "rgba(192, 122, 69, 0.95)" },
 
         { max: 200, face: "😮‍💨", labelAr: "غير صحي",
           adviceAr: "غبار كثيف؛ قلل البقاء خارج المنزل.",
           top: "#6a4738", mid: "#966650", bot: "#c09a84", dust: 0.74, speed: "14s",
-          circleBg: "rgba(180, 124, 80, 0.68)",  circleBorder: "rgba(180, 124, 80, 0.95)" },
+          circleBg: "rgba(168, 85, 74, 0.68)",   circleBorder: "rgba(168, 85, 74, 0.95)" },
 
-        { max: 999, face: "😵‍💫", labelAr: "خطير",
+        { max: 300, face: "😵‍💫", labelAr: "غير صحي جداً",
+          adviceAr: "غبار شديد؛ تجنب الأنشطة الخارجية.",
+          top: "#3d2d42", mid: "#5c4356", bot: "#8c6e80", dust: 0.82, speed: "12s",
+          circleBg: "rgba(138, 90, 122, 0.72)",  circleBorder: "rgba(138, 90, 122, 0.96)" },
+
+        { max: 500, face: "😵", labelAr: "خطير",
           adviceAr: "عاصفة ترابية شديدة؛ ابقَ في الداخل.",
           top: "#443029", mid: "#6a4e40", bot: "#96796a", dust: 0.94, speed: "9s",
-          circleBg: "rgba(127, 60, 52, 0.78)",   circleBorder: "rgba(127, 60, 52, 0.98)" }
+          circleBg: "rgba(122, 58, 48, 0.82)",   circleBorder: "rgba(122, 58, 48, 0.98)" }
       ];
 
       /* Iraqi Arabic month names */
@@ -1005,7 +1011,6 @@
         "تموز", "آب", "أيلول", "تشرين أول", "تشرين ثاني", "كانون أول"
       ];
 
-      /* localStorage keys */
       const STORAGE_KEY = "iraq_dust_city_v1";
       const PICKED_KEY  = "iraq_dust_city_picked_v1";
 
@@ -1025,12 +1030,12 @@
 
       const params = new URLSearchParams(location.search);
 
-      let currentCity    = "alam";   // data shown behind the landing
+      let currentCity    = "alam";
       let currentHourIdx = 0;
       let stripKey       = "";
       let hasCity        = false;
       let landingOpen    = false;
-      let pickedOnce     = false;    // true once user has picked a city via UI
+      let pickedOnce     = false;
 
       const baseDate = new Date();
       baseDate.setHours(0, 0, 0, 0);
@@ -1056,9 +1061,22 @@
         return h12 + ":" + String(mm).padStart(2, "0") + " " + suffix;
       }
 
-      /* Severity as % of the 0–500 AQI scale (400 → 80%, 500 → 100%) */
+      /* Severity % across the 6 equal bands:
+         Good 0-50   → 0-16.67%
+         Mod  51-100 → 16.67-33.33%
+         Sens 101-150 → 33.33-50%
+         Unh  151-200 → 50-66.67%
+         V.Unh 201-300 → 66.67-83.33%
+         Haz  301-500 → 83.33-100% */
       function severityPct(aqi) {
-        return Math.max(0, Math.min(100, Math.round(aqi / 500 * 100)));
+        let pct;
+        if (aqi <= 50)       pct = aqi * 0.3333;
+        else if (aqi <= 100) pct = 16.67 + (aqi - 50) * 0.3333;
+        else if (aqi <= 150) pct = 33.33 + (aqi - 100) * 0.3333;
+        else if (aqi <= 200) pct = 50 + (aqi - 150) * 0.3333;
+        else if (aqi <= 300) pct = 66.67 + (aqi - 200) * 0.1667;
+        else                 pct = 83.33 + (aqi - 300) * 0.0833;
+        return Math.max(0, Math.min(100, Math.round(pct)));
       }
 
       /* ---------------- Background crossfade ---------------- */
@@ -1193,7 +1211,6 @@
         }
       }
 
-      /* Show pulsing dot only while a city exists but the user hasn't picked one */
       function syncHint() {
         const show = hasCity && !pickedOnce;
         chipHint.classList.toggle("hidden", !show);
@@ -1216,14 +1233,12 @@
 
         el("face").textContent = theme.face;
 
-        /* circle = severity % of the 0–500 scale */
         el("aqiCircle").textContent = pct + "%";
         el("aqiCircle").setAttribute(
           "aria-label",
           "شدة تلوث الهواء " + pct + " بالمئة"
         );
 
-        /* small line: PM10 + AQI value side by side */
         el("pm").textContent =
           hour.pm10 + " µg/m³ PM10 · AQI " + hour.aqi;
 
@@ -1326,7 +1341,8 @@
           const t = getTheme(item.aqi);
           const timeLabel = formatTimeAr(item.time);
           const label = item.now ? ("الآن " + timeLabel) : timeLabel;
-          const pos = rtlPos(item.aqi / 300);
+          /* dot position follows the new 6-band severity % */
+          const pos = rtlPos(severityPct(item.aqi) / 100);
           const dayLabel = fmtDate(addDays(baseDate, item.day));
 
           const bar =
@@ -1461,7 +1477,6 @@
       /* ---------------- Boot ---------------- */
       buildStars();
 
-      /* Priority: ?city= → last saved city → landing */
       let stored = null;
       let storedPicked = false;
       try {
@@ -1483,7 +1498,6 @@
         landing.classList.add("hidden");
         landing.setAttribute("aria-hidden", "true");
       } else {
-        /* Show the default city behind the landing for context */
         render(false);
         ensureVisible(0);
         openLanding();
