@@ -1,0 +1,1442 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" id="themeColor" content="#3d5a78" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>الغبار — الجو بالساعة</title>
+  <style>
+    :root {
+      --bg-top: #3d5a78;
+      --bg-mid: #6d8ba6;
+      --bg-bot: #b5c8d6;
+      --dust-opacity: 0.05;
+      --dust-speed: 36s;
+      --sun-opacity: 0.85;
+      --moon-opacity: 0;
+      --star-opacity: 0;
+
+      --glass: rgba(12, 18, 28, 0.30);
+      --glass-border: rgba(255, 255, 255, 0.13);
+      --text: #dfe6ec;
+      --muted: rgba(223, 230, 236, 0.66);
+
+      --circle-bg: rgba(95, 138, 111, 0.62);
+      --circle-border: rgba(95, 138, 111, 0.95);
+
+      /* AQI-aligned gradient: right = 0 (green), left = 300+ (dark red).
+         Stops at 16.7% (AQI 50), 33.3% (100), 50% (150), 66.7% (200). */
+      --bar-grad: linear-gradient(to left,
+        #5f8a6f 0%, #8a9a5b 16.7%, #b0a04e 33.3%,
+        #b47c50 50%, #a25a4a 66.7%, #7f3c34 100%);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+    }
+
+    body {
+      min-height: 100vh;
+      min-height: -webkit-fill-available;
+      min-height: 100dvh;
+      background: #0b1220;
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text",
+                   "Segoe UI", Roboto, system-ui, sans-serif;
+      -webkit-text-size-adjust: 100%;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    /* ---------- Full-screen sky (crossfading layers) ---------- */
+    .sky-wrap {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      background: #0b1220;
+      pointer-events: none;
+    }
+
+    .sky {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      will-change: opacity;
+      transform: translateZ(0);
+    }
+
+    /* ---------- Ambient overlays ---------- */
+    .ambient {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .sun,
+    .moon {
+      position: absolute;
+      top: -5vmin;
+      right: -5vmin;
+      width: 48vmin;
+      height: 48vmin;
+      transition: opacity 700ms ease;
+      transform: translateZ(0);
+      will-change: opacity;
+    }
+
+    .sun { opacity: var(--sun-opacity); }
+    .moon { opacity: var(--moon-opacity); }
+
+    .stars {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      opacity: var(--star-opacity);
+      transition: opacity 700ms ease;
+    }
+
+    .birds {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 4%;
+      height: 120px;
+      opacity: 0;
+      transition: opacity 800ms ease;
+      will-change: opacity;
+    }
+
+    .birds.active { opacity: 1; }
+    .birds svg { width: 100%; height: 100%; display: block; }
+
+    .bird {
+      fill: none;
+      stroke: rgba(30, 42, 58, 0.36);
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .dust {
+      position: absolute;
+      inset: -60px;
+      opacity: var(--dust-opacity);
+      transition: opacity 700ms ease;
+      background-image:
+        radial-gradient(2px 2px at 15% 30%, rgba(255,255,255,0.80) 50%, transparent 55%),
+        radial-gradient(3px 1.5px at 45% 65%, rgba(255,236,195,0.70) 50%, transparent 55%),
+        radial-gradient(2px 2px at 72% 25%, rgba(255,255,255,0.65) 50%, transparent 55%),
+        radial-gradient(4px 1.5px at 88% 75%, rgba(245,215,170,0.60) 50%, transparent 55%);
+      background-size: 260px 180px;
+      animation: drift var(--dust-speed) linear infinite;
+      will-change: transform;
+      transform: translate3d(0, 0, 0);
+    }
+
+    .dust::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image:
+        radial-gradient(3px 2px at 25% 40%, rgba(255,240,210,0.55) 50%, transparent 55%),
+        radial-gradient(2px 2px at 65% 55%, rgba(255,255,255,0.45) 50%, transparent 55%),
+        radial-gradient(2.5px 2px at 40% 80%, rgba(250,225,190,0.50) 50%, transparent 55%);
+      background-size: 380px 240px;
+      animation: drift calc(var(--dust-speed) * 1.45) linear infinite reverse;
+      will-change: transform;
+      transform: translate3d(0, 0, 0);
+    }
+
+    @keyframes drift {
+      from { transform: translate3d(-80px, 0, 0); }
+      to   { transform: translate3d(80px, 0, 0); }
+    }
+
+    /* ---------- Landing (city chooser) ---------- */
+    .landing {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: calc(env(safe-area-inset-top, 0px) + 22px) 18px
+               calc(env(safe-area-inset-bottom, 0px) + 26px);
+      background: linear-gradient(180deg, rgba(8,12,20,.58), rgba(8,12,20,.78));
+      -webkit-backdrop-filter: blur(7px) saturate(120%);
+      backdrop-filter: blur(7px) saturate(120%);
+      transition: transform 640ms cubic-bezier(.22,1,.36,1),
+                  opacity 420ms ease,
+                  visibility 0s linear 0s;
+      will-change: transform, opacity;
+    }
+
+    .landing.hidden {
+      transform: translate3d(0, -100%, 0);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: transform 640ms cubic-bezier(.22,1,.36,1),
+                  opacity 420ms ease,
+                  visibility 0s linear 640ms;
+    }
+
+    .landing-inner {
+      margin: auto;
+      width: 100%;
+      max-width: 440px;
+    }
+
+    .landing-head {
+      margin-bottom: 18px;
+      text-align: center;
+    }
+
+    .landing-title {
+      margin: 0;
+      font-size: 1.5rem;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      text-shadow: 0 1px 12px rgba(0, 0, 0, 0.32);
+    }
+
+    .landing-sub {
+      margin: 6px 0 0;
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+
+    .city-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .city-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      width: 100%;
+      padding: 15px 16px;
+      font: inherit;
+      color: var(--text);
+      text-align: start;
+      cursor: pointer;
+      border-radius: 20px;
+      background: rgba(12, 18, 28, 0.42);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      -webkit-backdrop-filter: blur(14px) saturate(130%);
+      backdrop-filter: blur(14px) saturate(130%);
+      -webkit-appearance: none;
+      appearance: none;
+      transition: transform 180ms ease, background 180ms ease, border-color 180ms ease;
+    }
+
+    .city-card:active {
+      transform: scale(0.985);
+      background: rgba(12, 18, 28, 0.62);
+    }
+
+    .city-card.is-current {
+      border-color: rgba(255, 255, 255, 0.62);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.24);
+    }
+
+    .city-info {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .city-name {
+      font-size: 1.1rem;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+
+    .city-gov {
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+
+    .city-preview {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .city-metrics {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .city-aqi {
+      font-size: 0.86rem;
+      font-weight: 700;
+    }
+
+    .city-pm {
+      font-size: 0.70rem;
+      color: var(--muted);
+    }
+
+    .city-face {
+      font-size: 1.7rem;
+      line-height: 1;
+      filter: saturate(0.85);
+    }
+
+    .landing-note {
+      margin-top: 16px;
+      text-align: center;
+      font-size: 0.72rem;
+      color: var(--muted);
+      opacity: 0.85;
+    }
+
+    /* ---------- Layout ---------- */
+    .app {
+      position: relative;
+      z-index: 2;
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding: calc(env(safe-area-inset-top, 0px) + 14px) 14px
+               calc(env(safe-area-inset-bottom, 0px) + 18px);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .app-inner {
+      margin: auto;
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      animation: rise 640ms cubic-bezier(.22,1,.36,1) both;
+    }
+
+    @keyframes rise {
+      from { opacity: 0; transform: translate3d(0, 28px, 0); }
+      to   { opacity: 1; transform: translate3d(0, 0, 0); }
+    }
+
+    /* ---------- Toolbar ---------- */
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px;
+      border-radius: 18px;
+      background: var(--glass);
+      -webkit-backdrop-filter: blur(16px) saturate(130%);
+      backdrop-filter: blur(16px) saturate(130%);
+      border: 1px solid var(--glass-border);
+    }
+
+    .city-chip {
+      flex: 1 1 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+      min-height: 44px;
+      padding: 11px 14px;
+      font: inherit;
+      font-weight: 600;
+      font-size: 0.95rem;
+      line-height: 1.2;
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      cursor: pointer;
+      -webkit-appearance: none;
+      appearance: none;
+      text-align: start;
+      transition: background 160ms ease;
+    }
+
+    .city-chip:active { background: rgba(255, 255, 255, 0.14); }
+
+    .chip-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .chip-chev {
+      flex: 0 0 auto;
+      width: 7px;
+      height: 7px;
+      border-left: 2px solid var(--muted);
+      border-bottom: 2px solid var(--muted);
+      transform: rotate(-45deg) translateY(-2px);
+    }
+
+    /* ---------- Widget card ---------- */
+    .widget {
+      position: relative;
+      padding: 18px;
+      border-radius: 26px;
+      border: 1px solid var(--glass-border);
+      background: linear-gradient(180deg, rgba(12,18,28,.28), rgba(12,18,28,.42));
+      -webkit-backdrop-filter: blur(12px) saturate(130%);
+      backdrop-filter: blur(12px) saturate(130%);
+      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.36),
+                  inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .city-title {
+      margin: 0;
+      font-size: 1.36rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      text-shadow: 0 1px 10px rgba(0, 0, 0, 0.26);
+    }
+
+    .sub {
+      margin-top: 3px;
+      font-size: 0.78rem;
+      line-height: 1.45;
+      color: var(--muted);
+    }
+
+    /* ---------- Hero ---------- */
+    .hero {
+      margin-top: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      min-height: 92px;
+      padding: 14px 16px;
+      border-radius: 20px;
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      -webkit-backdrop-filter: blur(12px);
+      backdrop-filter: blur(12px);
+    }
+
+    .hero-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .face {
+      font-size: 2.6rem;
+      line-height: 1;
+      transform: translateZ(0);
+      filter: saturate(0.85);
+    }
+
+    /* Severity circle: percentage of the 0–500 AQI scale */
+    .aqi-circle {
+      flex: 0 0 auto;
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.08rem;
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.38);
+      background: var(--circle-bg);
+      border: 2px solid var(--circle-border);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
+      transition: background 500ms ease, border-color 500ms ease;
+    }
+
+    .hero-right {
+      max-width: 56%;
+      text-align: start;
+    }
+
+    .advice {
+      font-size: 0.92rem;
+      font-weight: 600;
+      line-height: 1.35;
+      color: var(--text);
+    }
+
+    .pm {
+      margin-top: 6px;
+      font-size: 0.76rem;
+      line-height: 1.4;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ---------- Vertical hourly list ---------- */
+    .hours {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 14px;
+      max-height: 288px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 2px;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+
+    .hours::-webkit-scrollbar { display: none; }
+
+    /* Each day is one glassy panel; hours inside are flat + divided by white lines */
+    .day-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+      padding: 4px 6px 6px;
+      border-radius: 16px;
+      background: rgba(12, 18, 28, 0.26);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      -webkit-backdrop-filter: blur(8px);
+      backdrop-filter: blur(8px);
+    }
+
+    .day-title {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin: 2px 0 4px;
+      font-size: 0.70rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      color: var(--muted);
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .day-title::before,
+    .day-title::after {
+      content: "";
+      flex: 0 0 24px;
+      height: 1px;
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .hour-row {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      padding: 10px 8px;
+      font: inherit;
+      color: var(--text);
+      background: transparent;
+      border: 0;
+      border-radius: 0;
+      -webkit-appearance: none;
+      appearance: none;
+      cursor: pointer;
+      text-align: start;
+      transition: background 180ms ease, box-shadow 180ms ease;
+    }
+
+    /* simple white divider between consecutive hours */
+    .hour-row + .hour-row {
+      border-top: 1px solid rgba(255, 255, 255, 0.13);
+    }
+
+    .hour-row:active { background: rgba(255, 255, 255, 0.05); }
+
+    .hour-row[aria-selected="true"] {
+      background: rgba(255, 255, 255, 0.08);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.30);
+    }
+
+    .h-time {
+      flex: 0 0 auto;
+      min-width: 56px;
+      font-size: 0.74rem;
+      letter-spacing: 0.02em;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .hour-row[aria-selected="true"] .h-time {
+      color: #f0f4f8;
+      font-weight: 600;
+    }
+
+    .h-face {
+      flex: 0 0 auto;
+      font-size: 1.2rem;
+      line-height: 1;
+      filter: saturate(0.85);
+    }
+
+    .h-pm {
+      flex: 0 0 auto;
+      min-width: 34px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      text-align: start;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .h-bar {
+      position: relative;
+      flex: 1 1 auto;
+      height: 6px;
+      min-width: 44px;
+      border-radius: 3px;
+      background: var(--bar-grad);
+      box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.28);
+    }
+
+    .h-dot {
+      position: absolute;
+      top: 50%;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #f2f5f8;
+      border: 1.5px solid rgba(0, 0, 0, 0.34);
+      transform: translate(-50%, -50%);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.34);
+    }
+
+    .foot {
+      display: flex;
+      justify-content: flex-start;
+      gap: 10px;
+      margin-top: 12px;
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+
+    .source {
+      margin-top: 10px;
+      font-size: 0.66rem;
+      line-height: 1.6;
+      color: var(--muted);
+      opacity: 0.88;
+      text-align: start;
+    }
+
+    .source a {
+      color: rgba(223, 230, 236, 0.86);
+      text-decoration: none;
+      border-bottom: 1px solid rgba(223, 230, 236, 0.30);
+      padding-bottom: 1px;
+    }
+
+    .source a:hover { border-bottom-color: rgba(223, 230, 236, 0.62); }
+
+    /* ---------- Focus ---------- */
+    :focus-visible {
+      outline: 2px solid rgba(255, 255, 255, 0.85);
+      outline-offset: 2px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .dust, .dust::after { animation: none; }
+      .landing, .landing.hidden { transition-duration: 0.01ms !important; }
+      .app-inner { animation: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Full-screen sky -->
+  <div class="sky-wrap" aria-hidden="true">
+    <div class="sky" id="skyA"></div>
+    <div class="sky" id="skyB"></div>
+  </div>
+
+  <!-- Ambient: cartoon sun / crescent moon / stars / birds / dust -->
+  <div class="ambient" aria-hidden="true">
+
+    <!-- SUN — clean disc, no clock -->
+    <svg class="sun" viewBox="0 0 120 120">
+      <g>
+        <animateTransform attributeName="transform" type="rotate"
+          from="0 60 60" to="360 60 60" dur="90s" repeatCount="indefinite"/>
+        <g stroke="#f0d98c" stroke-width="3" stroke-linecap="round" fill="none">
+          <line x1="60" y1="10" x2="60" y2="22"/>
+          <line x1="60" y1="98" x2="60" y2="110"/>
+          <line x1="10" y1="60" x2="22" y2="60"/>
+          <line x1="98" y1="60" x2="110" y2="60"/>
+          <line x1="24" y1="24" x2="33" y2="33"/>
+          <line x1="87" y1="87" x2="96" y2="96"/>
+          <line x1="96" y1="24" x2="87" y2="33"/>
+          <line x1="33" y1="87" x2="24" y2="96"/>
+        </g>
+      </g>
+      <circle cx="60" cy="60" r="24" fill="#f0d98c"/>
+    </svg>
+
+    <!-- CRESCENT MOON — same 24r disc at the same spot, no clock -->
+    <svg class="moon" viewBox="0 0 120 120">
+      <defs>
+        <mask id="moonMask">
+          <rect width="120" height="120" fill="black"/>
+          <circle cx="60" cy="60" r="24" fill="white"/>
+          <circle cx="70" cy="46" r="23" fill="black"/>
+        </mask>
+      </defs>
+      <g mask="url(#moonMask)">
+        <circle cx="60" cy="60" r="24" fill="rgba(219,228,238,0.92)"/>
+      </g>
+    </svg>
+
+    <!-- SPARKLING STARS (built in JS) -->
+    <svg class="stars" id="starsSvg" viewBox="0 0 400 400"
+         preserveAspectRatio="xMidYMid slice"></svg>
+
+    <!-- LIGHT BIRDS — clear daytime only -->
+    <div class="birds" id="birds">
+      <svg viewBox="0 0 400 120" preserveAspectRatio="none">
+        <g transform="translate(0,38) scale(0.95)">
+          <g>
+            <animateTransform attributeName="transform" type="translate"
+              values="-90 0; 490 0" dur="42s" begin="-6s" repeatCount="indefinite"/>
+            <g>
+              <animateTransform attributeName="transform" type="translate"
+                values="0 0; 0 -5; 0 0" dur="3.6s" repeatCount="indefinite"/>
+              <path class="bird" d="M0 0 Q6 -7 12 0 Q18 -7 24 0">
+                <animate attributeName="d"
+                  values="M0 0 Q6 -7 12 0 Q18 -7 24 0;
+                          M0 0 Q6 3 12 0 Q18 3 24 0;
+                          M0 0 Q6 -7 12 0 Q18 -7 24 0"
+                  dur="0.9s" repeatCount="indefinite"/>
+              </path>
+            </g>
+          </g>
+        </g>
+        <g transform="translate(0,72) scale(0.72)">
+          <g>
+            <animateTransform attributeName="transform" type="translate"
+              values="-90 0; 490 0" dur="56s" begin="-24s" repeatCount="indefinite"/>
+            <g>
+              <animateTransform attributeName="transform" type="translate"
+                values="0 0; 0 -4; 0 0" dur="4.2s" repeatCount="indefinite"/>
+              <path class="bird" d="M0 0 Q6 -7 12 0 Q18 -7 24 0">
+                <animate attributeName="d"
+                  values="M0 0 Q6 -7 12 0 Q18 -7 24 0;
+                          M0 0 Q6 3 12 0 Q18 3 24 0;
+                          M0 0 Q6 -7 12 0 Q18 -7 24 0"
+                  dur="1.05s" repeatCount="indefinite"/>
+              </path>
+            </g>
+          </g>
+        </g>
+        <g transform="translate(0,24) scale(0.6)">
+          <g>
+            <animateTransform attributeName="transform" type="translate"
+              values="-90 0; 490 0" dur="68s" begin="-44s" repeatCount="indefinite"/>
+            <g>
+              <animateTransform attributeName="transform" type="translate"
+                values="0 0; 0 -3; 0 0" dur="4.8s" repeatCount="indefinite"/>
+              <path class="bird" d="M0 0 Q6 -7 12 0 Q18 -7 24 0">
+                <animate attributeName="d"
+                  values="M0 0 Q6 -7 12 0 Q18 -7 24 0;
+                          M0 0 Q6 3 12 0 Q18 3 24 0;
+                          M0 0 Q6 -7 12 0 Q18 -7 24 0"
+                  dur="1.2s" repeatCount="indefinite"/>
+              </path>
+            </g>
+          </g>
+        </g>
+      </svg>
+    </div>
+
+    <div class="dust"></div>
+  </div>
+
+  <!-- Landing: pick a city -->
+  <div class="landing" id="landing" role="dialog" aria-modal="true"
+       aria-labelledby="landingTitle">
+    <div class="landing-inner">
+      <div class="landing-head">
+        <h1 id="landingTitle" class="landing-title">اختر مدينتك</h1>
+        <p class="landing-sub">لمعاينة جودة الهواء بالساعة</p>
+      </div>
+      <div class="city-list" id="cityList"></div>
+      <div class="landing-note">يمكنك تغيير المدينة لاحقًا من الأعلى</div>
+    </div>
+  </div>
+
+  <main class="app">
+    <div class="app-inner">
+
+      <section class="toolbar" aria-label="المدينة">
+        <button id="cityChip" class="city-chip" type="button"
+                aria-haspopup="dialog" aria-controls="landing">
+          <span id="chipName" class="chip-name">—</span>
+          <span class="chip-chev" aria-hidden="true"></span>
+        </button>
+      </section>
+
+      <section class="widget">
+        <header class="head">
+          <div>
+            <h1 id="timeTitle" class="city-title">—</h1>
+            <div id="dateSub" class="sub">—</div>
+          </div>
+        </header>
+
+        <div class="hero" id="heroPanel" role="tabpanel" aria-live="polite" aria-atomic="true">
+          <div class="hero-left">
+            <div id="face" class="face" aria-hidden="true">🙂</div>
+            <div id="aqiCircle" class="aqi-circle" role="img"
+                 aria-label="شدة تلوث الهواء">0%</div>
+          </div>
+          <div class="hero-right">
+            <div id="advice" class="advice">—</div>
+            <div id="pm" class="pm">—</div>
+          </div>
+        </div>
+
+        <div id="hoursStrip" class="hours" role="tablist"
+             aria-label="توقعات الغبار بالساعة" aria-orientation="vertical"></div>
+
+        <div class="foot">
+          <span id="hint">اضغط ساعة لمعاينة الجو</span>
+        </div>
+
+        <div class="source">
+          © 2026 جودة هواء العراق — iraqairquality.com · «للبحث والتوعية العامة» · محاكاة عددية ومعالجة: د. عمر الذويني · <a href="https://iraqairquality.com" target="_blank" rel="noopener">المعلومات الكاملة ↗</a> · <a href="mailto:omar@althuwaynee.org">تواصل: omar@althuwaynee.org</a>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* ---------------- Data (Arabic only, hourly) ---------------- */
+      const CITIES = {
+        kadhimiya: {
+          ar: "بغداد — الكاظمية",
+          govAr: "محافظة بغداد",
+          hours: [
+            { time: "09:00", pm10: 83,  aqi: 65,  night: false, now: true },
+            { time: "10:00", pm10: 95,  aqi: 72,  night: false },
+            { time: "11:00", pm10: 108, aqi: 82,  night: false },
+            { time: "12:00", pm10: 128, aqi: 92,  night: false },
+            { time: "13:00", pm10: 155, aqi: 115, night: false },
+            { time: "14:00", pm10: 188, aqi: 142, night: false },
+            { time: "15:00", pm10: 215, aqi: 165, night: false },
+            { time: "16:00", pm10: 205, aqi: 158, night: false },
+            { time: "17:00", pm10: 190, aqi: 148, night: false },
+            { time: "18:00", pm10: 175, aqi: 134, night: true  },
+            { time: "19:00", pm10: 140, aqi: 110, night: true  },
+            { time: "20:00", pm10: 115, aqi: 90,  night: true  },
+            { time: "21:00", pm10: 96,  aqi: 72,  night: true  },
+            { time: "22:00", pm10: 82,  aqi: 62,  night: true  },
+            { time: "23:00", pm10: 68,  aqi: 52,  night: true  },
+            { time: "00:00", pm10: 54,  aqi: 44,  night: true  },
+            { time: "01:00", pm10: 48,  aqi: 40,  night: true  },
+            { time: "02:00", pm10: 44,  aqi: 37,  night: true  },
+            { time: "03:00", pm10: 41,  aqi: 35,  night: true  },
+            { time: "04:00", pm10: 45,  aqi: 38,  night: true  },
+            { time: "05:00", pm10: 52,  aqi: 43,  night: true  },
+            { time: "06:00", pm10: 62,  aqi: 51,  night: false },
+            { time: "07:00", pm10: 72,  aqi: 58,  night: false },
+            { time: "08:00", pm10: 78,  aqi: 62,  night: false }
+          ]
+        },
+        ramadi: {
+          ar: "الرمادي",
+          govAr: "محافظة الأنبار",
+          hours: [
+            { time: "09:00", pm10: 145, aqi: 105, night: false, now: true },
+            { time: "10:00", pm10: 180, aqi: 135, night: false },
+            { time: "11:00", pm10: 225, aqi: 172, night: false },
+            { time: "12:00", pm10: 260, aqi: 210, night: false },
+            { time: "13:00", pm10: 290, aqi: 240, night: false },
+            { time: "14:00", pm10: 320, aqi: 265, night: false },
+            { time: "15:00", pm10: 340, aqi: 285, night: false },
+            { time: "16:00", pm10: 310, aqi: 260, night: false },
+            { time: "17:00", pm10: 265, aqi: 215, night: false },
+            { time: "18:00", pm10: 220, aqi: 170, night: true  },
+            { time: "19:00", pm10: 180, aqi: 140, night: true  },
+            { time: "20:00", pm10: 152, aqi: 115, night: true  },
+            { time: "21:00", pm10: 130, aqi: 95,  night: true  },
+            { time: "22:00", pm10: 115, aqi: 85,  night: true  },
+            { time: "23:00", pm10: 100, aqi: 75,  night: true  },
+            { time: "00:00", pm10: 88,  aqi: 68,  night: true  },
+            { time: "01:00", pm10: 82,  aqi: 64,  night: true  },
+            { time: "02:00", pm10: 78,  aqi: 61,  night: true  },
+            { time: "03:00", pm10: 76,  aqi: 60,  night: true  },
+            { time: "04:00", pm10: 82,  aqi: 64,  night: true  },
+            { time: "05:00", pm10: 94,  aqi: 72,  night: true  },
+            { time: "06:00", pm10: 112, aqi: 84,  night: false },
+            { time: "07:00", pm10: 124, aqi: 92,  night: false },
+            { time: "08:00", pm10: 132, aqi: 98,  night: false }
+          ]
+        },
+        alam: {
+          ar: "العلم",
+          govAr: "محافظة صلاح الدين",
+          hours: [
+            { time: "09:00", pm10: 48,  aqi: 39,  night: false, now: true },
+            { time: "10:00", pm10: 58,  aqi: 46,  night: false },
+            { time: "11:00", pm10: 66,  aqi: 52,  night: false },
+            { time: "12:00", pm10: 74,  aqi: 58,  night: false },
+            { time: "13:00", pm10: 88,  aqi: 68,  night: false },
+            { time: "14:00", pm10: 102, aqi: 78,  night: false },
+            { time: "15:00", pm10: 118, aqi: 87,  night: false },
+            { time: "16:00", pm10: 108, aqi: 82,  night: false },
+            { time: "17:00", pm10: 98,  aqi: 75,  night: false },
+            { time: "18:00", pm10: 92,  aqi: 69,  night: true  },
+            { time: "19:00", pm10: 74,  aqi: 58,  night: true  },
+            { time: "20:00", pm10: 62,  aqi: 50,  night: true  },
+            { time: "21:00", pm10: 55,  aqi: 45,  night: true  },
+            { time: "22:00", pm10: 48,  aqi: 40,  night: true  },
+            { time: "23:00", pm10: 42,  aqi: 35,  night: true  },
+            { time: "00:00", pm10: 36,  aqi: 30,  night: true  },
+            { time: "01:00", pm10: 34,  aqi: 28,  night: true  },
+            { time: "02:00", pm10: 32,  aqi: 27,  night: true  },
+            { time: "03:00", pm10: 32,  aqi: 27,  night: true  },
+            { time: "04:00", pm10: 35,  aqi: 29,  night: true  },
+            { time: "05:00", pm10: 39,  aqi: 32,  night: true  },
+            { time: "06:00", pm10: 44,  aqi: 37,  night: false },
+            { time: "07:00", pm10: 51,  aqi: 42,  night: false },
+            { time: "08:00", pm10: 56,  aqi: 46,  night: false }
+          ]
+        }
+      };
+
+      /* Emoji story: happy → calm → mask → exhale → dizzy (polite) */
+      const THEMES = [
+        { max: 50,  face: "😊", labelAr: "جيد",
+          adviceAr: "هواء نقي مناسب للأنشطة الخارجية.",
+          top: "#3d5a78", mid: "#6d8ba6", bot: "#b5c8d6", dust: 0.05, speed: "36s",
+          circleBg: "rgba(95, 138, 111, 0.62)",  circleBorder: "rgba(95, 138, 111, 0.95)" },
+
+        { max: 100, face: "🙂", labelAr: "متوسط",
+          adviceAr: "غبار خفيف؛ يُنصح بحذر الفئات الحساسة.",
+          top: "#7a6d52", mid: "#a89a78", bot: "#d2c8b0", dust: 0.24, speed: "26s",
+          circleBg: "rgba(138, 154, 91, 0.62)",  circleBorder: "rgba(138, 154, 91, 0.95)" },
+
+        { max: 150, face: "😷", labelAr: "حساس",
+          adviceAr: "غبار ملحوظ؛ يُفضل ارتداء كمامة بالخارج.",
+          top: "#7d5f42", mid: "#a87d54", bot: "#d2b28a", dust: 0.48, speed: "19s",
+          circleBg: "rgba(176, 160, 78, 0.66)",  circleBorder: "rgba(176, 160, 78, 0.95)" },
+
+        { max: 200, face: "😮‍💨", labelAr: "غير صحي",
+          adviceAr: "غبار كثيف؛ قلل البقاء خارج المنزل.",
+          top: "#6a4738", mid: "#966650", bot: "#c09a84", dust: 0.74, speed: "14s",
+          circleBg: "rgba(180, 124, 80, 0.68)",  circleBorder: "rgba(180, 124, 80, 0.95)" },
+
+        { max: 999, face: "😵‍💫", labelAr: "خطير",
+          adviceAr: "عاصفة ترابية شديدة؛ ابقَ في الداخل.",
+          top: "#443029", mid: "#6a4e40", bot: "#96796a", dust: 0.94, speed: "9s",
+          circleBg: "rgba(127, 60, 52, 0.78)",   circleBorder: "rgba(127, 60, 52, 0.98)" }
+      ];
+
+      /* Iraqi Arabic month names */
+      const MONTHS_AR = [
+        "كانون ثاني", "شباط", "آذار", "نيسان", "أيار", "حزيران",
+        "تموز", "آب", "أيلول", "تشرين أول", "تشرين ثاني", "كانون أول"
+      ];
+
+      const STORAGE_KEY = "iraq_dust_city_v1";
+
+      /* ---------------- State ---------------- */
+      const root = document.documentElement;
+      const el = (id) => document.getElementById(id);
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      const landing    = el("landing");
+      const cityList   = el("cityList");
+      const cityChip   = el("cityChip");
+      const chipName   = el("chipName");
+      const hoursStrip = el("hoursStrip");
+      const themeColor = el("themeColor");
+      const skyLayers  = [el("skyA"), el("skyB")];
+
+      const params = new URLSearchParams(location.search);
+
+      let currentCity    = "alam";   // data shown behind the landing
+      let currentHourIdx = 0;
+      let stripKey       = "";
+      let hasCity        = false;
+      let landingOpen    = false;
+
+      const baseDate = new Date();
+      baseDate.setHours(0, 0, 0, 0);
+
+      /* ---------------- Date helpers ---------------- */
+      function addDays(d, n) {
+        const x = new Date(d.getTime());
+        x.setDate(x.getDate() + n);
+        return x;
+      }
+
+      function fmtDate(d) {
+        return d.getDate() + " " + MONTHS_AR[d.getMonth()] + " " + d.getFullYear();
+      }
+
+      function formatTimeAr(t) {
+        const parts = t.split(":");
+        const hh = Number(parts[0]);
+        const mm = Number(parts[1]);
+        const suffix = hh < 12 ? "ص" : "م";
+        let h12 = hh % 12;
+        if (h12 === 0) h12 = 12;
+        return h12 + ":" + String(mm).padStart(2, "0") + " " + suffix;
+      }
+
+      /* Severity as % of the 0–500 AQI scale (400 → 80%, 500 → 100%) */
+      function severityPct(aqi) {
+        return Math.max(0, Math.min(100, Math.round(aqi / 500 * 100)));
+      }
+
+      /* ---------------- Background crossfade ---------------- */
+      let skyActive = 0;
+      let skyTimer  = 0;
+
+      function setSky(top, mid, bot, night, animate) {
+        const base = "linear-gradient(170deg, " + top + " 0%, " + mid + " 52%, " + bot + " 100%)";
+        const grad = night
+          ? "linear-gradient(170deg, rgba(6,10,20,.82) 0%, rgba(10,16,28,.60) 55%, rgba(12,16,24,.36) 100%), " + base
+          : base;
+
+        if (!animate || reduceMotion) {
+          skyLayers[0].style.transition = "none";
+          skyLayers[1].style.transition = "none";
+          skyLayers[0].style.background = grad;
+          skyLayers[0].style.opacity    = "1";
+          skyLayers[0].style.zIndex     = "1";
+          skyLayers[1].style.opacity    = "0";
+          skyLayers[1].style.zIndex     = "0";
+          skyActive = 0;
+          return;
+        }
+
+        const incoming = skyLayers[1 - skyActive];
+        const outgoing = skyLayers[skyActive];
+
+        incoming.style.transition = "none";
+        incoming.style.opacity    = "0";
+        incoming.style.background = grad;
+        incoming.style.zIndex     = "2";
+        outgoing.style.zIndex     = "1";
+
+        void incoming.offsetWidth;
+
+        incoming.style.transition = "opacity 700ms ease";
+        incoming.style.opacity    = "1";
+
+        skyActive = 1 - skyActive;
+
+        clearTimeout(skyTimer);
+        skyTimer = window.setTimeout(function () {
+          outgoing.style.transition = "none";
+          outgoing.style.opacity    = "0";
+        }, 720);
+      }
+
+      /* ---------------- Stars ---------------- */
+      function buildStars() {
+        const svg = el("starsSvg");
+        if (!svg) return;
+
+        const NS = "http://www.w3.org/2000/svg";
+        const frag = document.createDocumentFragment();
+        const rand = function (a, b) { return a + Math.random() * (b - a); };
+
+        function twinkle(node, from, to, durMin, durMax, beginMax) {
+          const a = document.createElementNS(NS, "animate");
+          a.setAttribute("attributeName", "opacity");
+          a.setAttribute("values", from + ";" + to + ";" + from);
+          a.setAttribute("dur", rand(durMin, durMax).toFixed(2) + "s");
+          a.setAttribute("begin", rand(0, beginMax).toFixed(2) + "s");
+          a.setAttribute("repeatCount", "indefinite");
+          node.appendChild(a);
+        }
+
+        for (let i = 0; i < 54; i++) {
+          const c = document.createElementNS(NS, "circle");
+          c.setAttribute("cx", rand(0, 400).toFixed(1));
+          c.setAttribute("cy", rand(0, 400).toFixed(1));
+          c.setAttribute("r", rand(0.5, 1.5).toFixed(2));
+          c.setAttribute("fill", "rgba(255,255,255," + rand(0.42, 0.95).toFixed(2) + ")");
+          twinkle(c, 1, 0.12, 2.2, 6.5, 5);
+          frag.appendChild(c);
+        }
+
+        for (let i = 0; i < 9; i++) {
+          const x = rand(18, 382);
+          const y = rand(18, 330);
+          const s = rand(2.6, 5.6);
+          const p = document.createElementNS(NS, "path");
+          p.setAttribute("d",
+            "M" + x + " " + (y - s) +
+            " Q" + x + " " + y + " " + (x + s) + " " + y +
+            " Q" + x + " " + y + " " + x + " " + (y + s) +
+            " Q" + x + " " + y + " " + (x - s) + " " + y +
+            " Q" + x + " " + y + " " + x + " " + (y - s) + " Z");
+          p.setAttribute("fill", "rgba(255,255,255,0.92)");
+          twinkle(p, 0, 1, 2.6, 5.4, 6);
+          frag.appendChild(p);
+        }
+
+        svg.appendChild(frag);
+      }
+
+      /* ---------------- Helpers ---------------- */
+      function getTheme(aqi) {
+        for (let i = 0; i < THEMES.length; i++) {
+          if (aqi <= THEMES[i].max) return THEMES[i];
+        }
+        return THEMES[THEMES.length - 1];
+      }
+
+      function rtlPos(pct) {
+        pct = Math.max(0, Math.min(1, pct));
+        return 4 + (1 - pct) * 92;
+      }
+
+      function getRows() {
+        return hoursStrip.querySelectorAll(".hour-row");
+      }
+
+      function setBirds(show) {
+        const node = el("birds");
+        if (node) node.classList.toggle("active", !!show);
+      }
+
+      function applyAtmosphere(hour, theme, animate) {
+        root.style.setProperty("--dust-opacity", String(theme.dust));
+        root.style.setProperty("--dust-speed",   theme.speed);
+        root.style.setProperty("--sun-opacity",  hour.night ? "0"    : "0.85");
+        root.style.setProperty("--moon-opacity", hour.night ? "0.55" : "0");
+        root.style.setProperty("--star-opacity", hour.night ? "1"    : "0");
+
+        root.style.setProperty("--circle-bg",     theme.circleBg);
+        root.style.setProperty("--circle-border", theme.circleBorder);
+
+        setSky(theme.top, theme.mid, theme.bot, hour.night, animate);
+
+        if (themeColor) {
+          themeColor.setAttribute("content", hour.night ? "#0b1226" : theme.top);
+        }
+      }
+
+      function updateCard(city, hour, theme) {
+        const dateStr   = fmtDate(addDays(baseDate, hour.day || 0));
+        const timeLabel = formatTimeAr(hour.time);
+        const pct       = severityPct(hour.aqi);
+
+        chipName.textContent = city.ar;
+
+        el("timeTitle").textContent =
+          hour.now ? ("الآن · " + timeLabel) : timeLabel;
+        el("dateSub").textContent = dateStr;
+
+        el("face").textContent = theme.face;
+
+        /* circle = severity % of the 0–500 scale */
+        el("aqiCircle").textContent = pct + "%";
+        el("aqiCircle").setAttribute(
+          "aria-label",
+          "شدة تلوث الهواء " + pct + " بالمئة"
+        );
+
+        /* small line: PM10 + AQI value side by side */
+        el("pm").textContent =
+          hour.pm10 + " µg/m³ PM10 · AQI " + hour.aqi;
+
+        el("advice").textContent = theme.adviceAr;
+
+        setBirds(!hour.night && hour.aqi <= 50);
+      }
+
+      /* ---------------- Landing ---------------- */
+      function buildLanding() {
+        cityList.innerHTML = Object.keys(CITIES).map(function (key) {
+          const c = CITIES[key];
+          const nowHour = c.hours.find(function (h) { return h.now; }) || c.hours[0];
+          const t = getTheme(nowHour.aqi);
+          const current = hasCity && key === currentCity;
+
+          return (
+            '<button class="city-card' + (current ? " is-current" : "") + '"' +
+            ' type="button" data-city="' + key + '"' +
+            (current ? ' aria-current="true"' : "") + '>' +
+              '<span class="city-info">' +
+                '<span class="city-name">' + c.ar + "</span>" +
+                '<span class="city-gov">' + c.govAr + "</span>" +
+              "</span>" +
+              '<span class="city-preview">' +
+                '<span class="city-metrics">' +
+                  '<span class="city-aqi">AQI ' + nowHour.aqi + "</span>" +
+                  '<span class="city-pm">' + nowHour.pm10 + " µg/m³</span>" +
+                "</span>" +
+                '<span class="city-face" aria-hidden="true">' + t.face + "</span>" +
+              "</span>" +
+            "</button>"
+          );
+        }).join("");
+      }
+
+      function openLanding() {
+        if (landingOpen) return;
+        landingOpen = true;
+        buildLanding();
+        landing.classList.remove("hidden");
+        landing.setAttribute("aria-hidden", "false");
+      }
+
+      function closeLanding() {
+        if (!landingOpen) return;
+        landingOpen = false;
+        landing.classList.add("hidden");
+        landing.setAttribute("aria-hidden", "true");
+      }
+
+      function chooseCity(key) {
+        if (!CITIES[key]) return;
+        currentCity = key;
+        currentHourIdx = 0;
+        stripKey = "";
+        hasCity = true;
+
+        try { localStorage.setItem(STORAGE_KEY, key); } catch (_) {}
+
+        render(true);
+        closeLanding();
+        ensureVisible(0);
+
+        /* move focus to the city chip so keyboard users land inside the widget */
+        try { cityChip.focus({ preventScroll: true }); } catch (_) {}
+      }
+
+      /* ---------------- Strip ---------------- */
+      function buildStrip(city) {
+        const key = currentCity;
+        if (stripKey === key) return;
+        stripKey = key;
+
+        /* Assign a day index: crossing midnight bumps the day. */
+        let day = 0;
+        let prev = null;
+        city.hours.forEach(function (h) {
+          if (prev !== null && h.time < prev) day++;
+          h.day = day;
+          prev = h.time;
+        });
+
+        let html = "";
+        let openDay = -1;
+
+        city.hours.forEach(function (item, idx) {
+          if (item.day !== openDay) {
+            if (openDay !== -1) html += "</div>";
+            openDay = item.day;
+            html += '<div class="day-group" role="presentation">' +
+                    '<h2 class="day-title" aria-hidden="true">' +
+                    fmtDate(addDays(baseDate, item.day)) +
+                    "</h2>";
+          }
+
+          const t = getTheme(item.aqi);
+          const timeLabel = formatTimeAr(item.time);
+          const label = item.now ? ("الآن " + timeLabel) : timeLabel;
+          const pos = rtlPos(item.aqi / 300);
+          const dayLabel = fmtDate(addDays(baseDate, item.day));
+
+          /* AQI bar on every row, including the first (now) reading */
+          const bar =
+            '<span class="h-bar" aria-hidden="true">' +
+              '<span class="h-dot" style="left:' + pos + '%"></span>' +
+            "</span>";
+
+          html +=
+            '<button class="hour-row" type="button" role="tab" data-idx="' + idx + '"' +
+            ' aria-controls="heroPanel"' +
+            ' aria-selected="' + (idx === currentHourIdx ? "true" : "false") + '"' +
+            ' tabindex="' + (idx === currentHourIdx ? "0" : "-1") + '"' +
+            ' aria-label="' + dayLabel + "، " + label +
+              "، مؤشر الهواء " + item.aqi + "، الغبار " + item.pm10 + '">' +
+              '<span class="h-time">' + label + "</span>" +
+              '<span class="h-face" aria-hidden="true">' + t.face + "</span>" +
+              '<span class="h-pm">' + item.pm10 + "</span>" +
+              bar +
+            "</button>";
+        });
+
+        if (openDay !== -1) html += "</div>";
+
+        hoursStrip.innerHTML = html;
+      }
+
+      function syncSelection() {
+        const rows = getRows();
+        for (let i = 0; i < rows.length; i++) {
+          const on = i === currentHourIdx;
+          rows[i].setAttribute("aria-selected", on ? "true" : "false");
+          rows[i].tabIndex = on ? 0 : -1;
+        }
+      }
+
+      function syncURL() {
+        const url = new URL(location.href);
+        if (hasCity) url.searchParams.set("city", currentCity);
+        else url.searchParams.delete("city");
+        try { history.replaceState(null, "", url.toString()); } catch (_) {}
+      }
+
+      function ensureVisible(idx) {
+        const row = getRows()[idx];
+        if (!row) return;
+        const listRect = hoursStrip.getBoundingClientRect();
+        const rowRect  = row.getBoundingClientRect();
+        if (rowRect.top < listRect.top) {
+          hoursStrip.scrollTop -= (listRect.top - rowRect.top) + 8;
+        } else if (rowRect.bottom > listRect.bottom) {
+          hoursStrip.scrollTop += (rowRect.bottom - listRect.bottom) + 8;
+        }
+      }
+
+      /* ---------------- Render ---------------- */
+      function render(animate) {
+        const city  = CITIES[currentCity];
+        const hour  = city.hours[currentHourIdx];
+        const theme = getTheme(hour.aqi);
+
+        buildStrip(city);
+        syncSelection();
+
+        applyAtmosphere(hour, theme, animate);
+        updateCard(city, hour, theme);
+        syncURL();
+      }
+
+      function selectHour(idx) {
+        const city = CITIES[currentCity];
+        idx = Math.max(0, Math.min(city.hours.length - 1, idx));
+        currentHourIdx = idx;
+
+        const hour  = city.hours[idx];
+        const theme = getTheme(hour.aqi);
+
+        applyAtmosphere(hour, theme, true);
+        updateCard(city, hour, theme);
+        syncSelection();
+        syncURL();
+        ensureVisible(idx);
+      }
+
+      /* ---------------- Events ---------------- */
+      cityChip.addEventListener("click", function () {
+        openLanding();
+      });
+
+      cityList.addEventListener("click", function (e) {
+        const card = e.target.closest(".city-card");
+        if (!card) return;
+        chooseCity(card.dataset.city);
+      });
+
+      landing.addEventListener("keydown", function (e) {
+        if (e.key === "Escape" && hasCity) {
+          e.preventDefault();
+          closeLanding();
+          try { cityChip.focus({ preventScroll: true }); } catch (_) {}
+        }
+      });
+
+      hoursStrip.addEventListener("click", function (e) {
+        const row = e.target.closest(".hour-row");
+        if (!row) return;
+        selectHour(Number(row.dataset.idx));
+      });
+
+      hoursStrip.addEventListener("keydown", function (e) {
+        const row = e.target.closest(".hour-row");
+        if (!row) return;
+
+        const rows = getRows();
+        const total = rows.length;
+        const idx = Number(row.dataset.idx);
+        let next = null;
+
+        if (e.key === "ArrowDown")      next = idx + 1;
+        else if (e.key === "ArrowUp")   next = idx - 1;
+        else if (e.key === "Home")      next = 0;
+        else if (e.key === "End")       next = total - 1;
+        else return;
+
+        e.preventDefault();
+        next = Math.max(0, Math.min(total - 1, next));
+        selectHour(next);
+
+        const target = getRows()[next];
+        if (target) target.focus();
+      });
+
+      /* ---------------- Boot ---------------- */
+      buildStars();
+
+      /* Priority: ?city= → last saved city → show landing */
+      let stored = null;
+      try { stored = localStorage.getItem(STORAGE_KEY); } catch (_) {}
+
+      const paramCity = params.get("city");
+      const initial = CITIES[paramCity] ? paramCity
+                    : (CITIES[stored] ? stored : null);
+
+      if (initial) {
+        currentCity = initial;
+        hasCity = true;
+        render(false);
+        ensureVisible(currentHourIdx);
+        landing.classList.add("hidden");
+        landing.setAttribute("aria-hidden", "true");
+      } else {
+        /* Show the default city behind the landing for context */
+        render(false);
+        ensureVisible(0);
+        openLanding();
+      }
+    })();
+  </script>
+</body>
+</html>
