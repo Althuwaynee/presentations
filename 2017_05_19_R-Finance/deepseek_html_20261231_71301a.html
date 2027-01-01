@@ -205,6 +205,14 @@
       backdrop-filter: blur(16px) saturate(130%);
       border: 1px solid var(--glass-border);
     }
+    .service-tag {
+      flex: 0 0 auto;
+      font-size: 0.82rem; font-weight: 700; color: var(--text);
+      padding: 10px 12px; border-radius: 12px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      white-space: nowrap;
+    }
     .city-chip {
       position: relative; flex: 1 1 auto;
       display: flex; align-items: center; justify-content: space-between;
@@ -252,37 +260,18 @@
                   inset 0 1px 0 rgba(255, 255, 255, 0.06);
     }
 
-    .head {
-      display: flex; align-items: center;
-      justify-content: space-between; gap: 12px;
-    }
-    .head-date {
-      font-size: 0.95rem; font-weight: 600; color: var(--text);
-      align-self: center;
-    }
-    .service-tag {
-      flex: 0 0 auto; align-self: center;
-      font-size: 0.78rem; font-weight: 600; color: var(--muted);
-      padding: 5px 11px; border-radius: 999px;
-      background: var(--glass);
-      border: 1px solid var(--glass-border);
-      -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
-      white-space: nowrap;
-    }
-
     /* ---------- Now box ---------- */
     .now-box {
       display: flex; flex-direction: column; align-items: center;
       text-align: center; gap: 4px;
       padding: 18px 16px 20px;
-      margin-top: 14px;
       border-radius: 20px;
       background: var(--glass);
       border: 1px solid var(--glass-border);
       -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
     }
     .now-label {
-      font-size: 0.86rem; font-weight: 700; color: var(--text);
+      font-size: 0.88rem; font-weight: 700; color: var(--text);
       letter-spacing: 0.02em; font-variant-numeric: tabular-nums;
     }
     .now-circle {
@@ -483,7 +472,8 @@
 
   <main class="app">
     <div class="app-inner">
-      <section class="toolbar" aria-label="المدينة">
+      <section class="toolbar" aria-label="المدينة والخدمة">
+        <div class="service-tag">🌪️ حالة الهواء</div>
         <button id="cityChip" class="city-chip" type="button"
                 aria-haspopup="dialog" aria-controls="landing" title="اضغط لتغيير المدينة">
           <span id="chipName" class="chip-name">—</span>
@@ -493,11 +483,6 @@
       </section>
 
       <section class="widget">
-        <header class="head">
-          <div id="dateSub" class="head-date">—</div>
-          <div class="service-tag">🌪️ حالة الهواء</div>
-        </header>
-
         <div class="now-box" id="nowBox" role="tabpanel" aria-live="polite" aria-atomic="true">
           <div class="now-label" id="nowLabel">الآن</div>
           <div class="now-circle" id="nowCircle" role="img" aria-label="مؤشر شدة الغبار">
@@ -797,11 +782,6 @@
 
         chipName.textContent = city.ar;
         chipHint.classList.toggle("hidden", hasCity);
-
-        const nowDate = new Date();
-        el("dateSub").textContent = nowDate.toLocaleDateString("ar-IQ", {
-          weekday: "long", day: "numeric", month: "long"
-        });
 
         el("nowLabel").textContent = hour.now ? `الآن · ${weekday} ${hour.time}` : `${weekday} ${hour.time}`;
         el("nowPct").textContent = `${pct}%`;
