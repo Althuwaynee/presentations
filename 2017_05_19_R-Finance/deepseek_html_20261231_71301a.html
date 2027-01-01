@@ -282,10 +282,9 @@
       -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
     }
     .now-label {
-      font-size: 0.78rem; font-weight: 600; color: var(--muted);
+      font-size: 0.86rem; font-weight: 700; color: var(--text);
       letter-spacing: 0.02em; font-variant-numeric: tabular-nums;
     }
-    .now-city { font-size: 1.05rem; font-weight: 700; color: var(--text); margin-top: 2px; }
     .now-circle {
       width: 96px; height: 96px; border-radius: 50%;
       display: flex; align-items: center; justify-content: center;
@@ -312,24 +311,8 @@
     }
 
     /* ---------- Horizontal hourly strip ---------- */
-    .strip-bar {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      margin-top: 12px;
-    }
-    .strip-note {
-      font-size: 0.72rem; color: var(--muted);
-      text-align: start;
-    }
-    .reset-day-btn {
-      font: inherit; font-size: 0.72rem; font-weight: 600;
-      color: var(--text); background: rgba(255, 255, 255, 0.12);
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      border-radius: 999px; padding: 3px 10px; cursor: pointer;
-    }
-    .reset-day-btn[hidden] { display: none; }
-
     .hours-h {
-      display: flex; gap: 6px; margin-top: 6px;
+      display: flex; gap: 6px; margin-top: 12px;
       padding: 4px 2px 6px;
       overflow-x: auto; overflow-y: hidden;
       -webkit-overflow-scrolling: touch;
@@ -375,7 +358,7 @@
       background: rgba(255, 255, 255, 0.07);
     }
 
-    .day-info { flex: 0 0 auto; min-width: 78px; display: flex; flex-direction: column; gap: 2px; }
+    .day-info { flex: 0 0 auto; min-width: 74px; display: flex; flex-direction: column; gap: 2px; }
     .day-date { font-size: 0.92rem; font-weight: 600; color: var(--text); }
     .day-meta { font-size: 0.70rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 
@@ -517,7 +500,6 @@
 
         <div class="now-box" id="nowBox" role="tabpanel" aria-live="polite" aria-atomic="true">
           <div class="now-label" id="nowLabel">الآن</div>
-          <div class="now-city" id="nowCity">—</div>
           <div class="now-circle" id="nowCircle" role="img" aria-label="مؤشر شدة الغبار">
             <span id="nowPct">0%</span>
           </div>
@@ -526,14 +508,10 @@
           <div class="now-meta" id="nowMeta">—</div>
         </div>
 
-        <div class="strip-bar">
-          <div class="strip-note" id="stripNote">الساعات المتاحة</div>
-          <button id="resetDayBtn" class="reset-day-btn" type="button" hidden>عرض الكل</button>
-        </div>
         <div class="hours-h" id="hoursH" aria-label="الساعات القادمة"></div>
 
         <div class="daily-list" id="dailyList" aria-label="المتوسط اليومي"></div>
-        <div class="day-hint" id="dayHint">اضغط على أي يوم لتصفية الساعات</div>
+        <div class="day-hint" id="dayHint">اضغط على أي يوم للانتقال إلى ساعاته</div>
 
         <div class="source">
           المصدر: iraqairquality.com · إعداد: د. عمر الذويني<br>
@@ -627,8 +605,6 @@
       const chipName = el("chipName");
       const chipHint = el("chipHint");
       const hoursH = el("hoursH");
-      const stripNote = el("stripNote");
-      const resetDayBtn = el("resetDayBtn");
       const dailyList = el("dailyList");
       const themeColor = el("themeColor");
       const skyLayers = [el("skyA"), el("skyB")];
@@ -647,7 +623,7 @@
 
       let currentCity = CITIES[queryCity] ? queryCity : (CITIES[savedCity] ? savedCity : "alam");
       let currentHourIdx = 0;
-      let selectedDay = null;
+      let activeDay = 0;
       let hasCity = Boolean(CITIES[queryCity] || readStorage(PICKED_KEY) === "1");
 
       function getTheme(aqi) {
@@ -696,12 +672,10 @@
         if (birds) birds.classList.toggle("active", !hour.night && hour.aqi <= 100);
       }
 
-      function getDayLabel(day) {
+      function getWeekdayLabel(day) {
         const d = new Date();
         d.setDate(d.getDate() + day);
-        const weekday = d.toLocaleDateString("ar-IQ", { weekday: "long" });
-        const shortDate = d.toLocaleDateString("ar-IQ", { day: "numeric", month: "short" });
-        return { weekday, shortDate };
+        return d.toLocaleDateString("ar-IQ", { weekday: "long" });
       }
 
       function renderLanding() {
@@ -730,7 +704,7 @@
           btn.addEventListener("click", () => {
             currentCity = btn.dataset.city;
             currentHourIdx = 0;
-            selectedDay = null;
+            activeDay = 0;
             hasCity = true;
             writeStorage(STORAGE_KEY, currentCity);
             writeStorage(PICKED_KEY, "1");
@@ -741,38 +715,32 @@
       }
 
       function renderHours(city) {
-        const filtered = city.hours
-          .map((h, idx) => ({ h, idx }))
-          .filter(({ h }) => selectedDay === null || h.day === selectedDay);
-
-        if (selectedDay === null) {
-          stripNote.textContent = "جميع الساعات المتاحة";
-          resetDayBtn.hidden = true;
-        } else {
-          const info = getDayLabel(selectedDay);
-          stripNote.textContent = `ساعات ${info.weekday} (${info.shortDate})`;
-          resetDayBtn.hidden = false;
-        }
-
-        hoursH.innerHTML = filtered.map(({ h, idx }) => {
+        hoursH.innerHTML = city.hours.map((h, idx) => {
           const t = getTheme(h.aqi);
           const isCurrent = idx === currentHourIdx;
-          const dayPrefix = selectedDay === null && h.day > 0 ? `غداً ` : "";
+          const dayShort = h.day === 0 ? "" : `${getWeekdayLabel(h.day).replace("ال", "")} `;
           return `
             <button class="hour-card" type="button" data-idx="${idx}" aria-current="${isCurrent ? "true" : "false"}">
-              <span class="hc-time">${dayPrefix}${h.time}</span>
+              <span class="hc-time">${dayShort}${h.time}</span>
               <span class="hc-face" aria-hidden="true">${t.face}</span>
               <span class="hc-pct">${toIntensityPct(h.aqi)}%</span>
             </button>
           `;
         }).join("");
 
-        hoursH.querySelectorAll(".hour-card").forEach((btn) => {
+        const cards = Array.from(hoursH.querySelectorAll(".hour-card"));
+        cards.forEach((btn) => {
           btn.addEventListener("click", () => {
             currentHourIdx = Number(btn.dataset.idx);
+            activeDay = city.hours[currentHourIdx].day;
             render();
           });
         });
+
+        const activeCard = cards[currentHourIdx];
+        if (activeCard) {
+          activeCard.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", inline: "center", block: "nearest" });
+        }
       }
 
       function renderDaily(city) {
@@ -787,14 +755,14 @@
           const avgPm = Math.round(items.reduce((s, x) => s + x.h.pm10, 0) / items.length);
           const t = getTheme(avgAqi);
           const pct = toIntensityPct(avgAqi);
-          const info = getDayLabel(day);
-          const pressed = selectedDay === day ? "true" : "false";
+          const weekday = getWeekdayLabel(day);
+          const pressed = activeDay === day ? "true" : "false";
 
           return `
             <button class="day-row" type="button" data-day="${day}" aria-pressed="${pressed}">
               <div class="day-info">
-                <span class="day-date">${day === 0 ? "اليوم" : info.weekday}</span>
-                <span class="day-meta">${info.shortDate} · ${avgPm} µg/m³</span>
+                <span class="day-date">${weekday}</span>
+                <span class="day-meta">${avgPm} µg/m³</span>
               </div>
               <div class="h-bar" aria-hidden="true">
                 <span class="h-dot" style="right:${Math.min(96, Math.max(4, pct))}%"></span>
@@ -812,9 +780,9 @@
         dailyList.querySelectorAll(".day-row").forEach((btn) => {
           btn.addEventListener("click", () => {
             const day = Number(btn.dataset.day);
-            selectedDay = selectedDay === day ? null : day;
+            activeDay = day;
             const firstInDay = city.hours.findIndex((h) => h.day === day);
-            if (selectedDay !== null && firstInDay >= 0) currentHourIdx = firstInDay;
+            if (firstInDay >= 0) currentHourIdx = firstInDay;
             render();
           });
         });
@@ -825,6 +793,7 @@
         const hour = city.hours[currentHourIdx] || city.hours[0];
         const theme = getTheme(hour.aqi);
         const pct = toIntensityPct(hour.aqi);
+        const weekday = getWeekdayLabel(hour.day);
 
         chipName.textContent = city.ar;
         chipHint.classList.toggle("hidden", hasCity);
@@ -834,8 +803,7 @@
           weekday: "long", day: "numeric", month: "long"
         });
 
-        el("nowLabel").textContent = hour.now ? `الآن · ${hour.time}` : `الساعة ${hour.time}`;
-        el("nowCity").textContent = `${city.ar} — ${city.govAr}`;
+        el("nowLabel").textContent = hour.now ? `الآن · ${weekday} ${hour.time}` : `${weekday} ${hour.time}`;
         el("nowPct").textContent = `${pct}%`;
         el("nowCircle").setAttribute("aria-label", `مؤشر شدة الغبار ${pct}%، ${theme.labelAr}`);
         el("nowFace").textContent = theme.face;
@@ -854,11 +822,6 @@
       cityChip.addEventListener("click", () => {
         renderLanding();
         landing.classList.remove("hidden");
-      });
-
-      resetDayBtn.addEventListener("click", () => {
-        selectedDay = null;
-        render();
       });
 
       buildStars();
